@@ -167,7 +167,7 @@ do
 			end
 		end
 
-		-- input: clicks only land on the marked areas, the cursor is pinned before every press and release
+		-- input: every click lands on the safe point, never on a HUD button
 		local function pressDown()
 			lastInj = os.clock()
 			areaI = areaI % #C.TAP_AREAS + 1
@@ -974,6 +974,20 @@ LP77t18ARxGfDevvhFsAAAAASUVORK5CYII=
 		-- info
 		local P3 = newPage("Info")
 		local info, picks, picking, saved = {}, {}, nil, {}
+		local EV, GAIN, PEND, RC, tot = {}, {}, {}, {}, {fish = 0, coin = 0}
+		local sess0 = AF.get().t0
+		local RANK = {
+			Common = 1,
+			Uncommon = 2,
+			Rare = 3,
+			Epic = 4,
+			Legendary = 5,
+			Mythic = 6,
+			Mythical = 6,
+			Secret = 7,
+			Exotic = 7,
+			Divine = 8
+		}
 
 		local function path(d)
 			local t = {}
@@ -1047,15 +1061,42 @@ LP77t18ARxGfDevvhFsAAAAASUVORK5CYII=
 				end)
 			end
 		end
+
+		local function rowWide(k)
+			local c = card(P3, nil, 54)
+			lbl(c, {Position = O(10, 4), Size = U(1, -20, 0, 16), Text = k, TextColor3 = DIM, TextSize = 11})
+			info[k] = lbl(c, {
+				Position = O(10, 22),
+				Size = U(1, -20, 0, 28),
+				TextWrapped = true,
+				TextYAlignment = E.TextYAlignment.Top,
+				Font = FC,
+				TextSize = 12,
+				TextColor3 = AC
+			})
+		end
 		head(P3, "Akun & Game")
 		row("Gold", "g")
 		row("Permata", "m")
 		row("Luck", "l")
 		row("Cooler")
+		head(P3, "Live Session Stats")
+		row("Ikan/jam")
+		row("Koin/jam")
+		row("Koin 1 jam")
+		row("Total sesi")
+		rowWide("Terberat (1 jam)")
+		rowWide("Termahal (1 jam)")
+		rowWide("Per rarity")
+		act(P3, "Statistik live", "Reset", function()
+			EV, GAIN, PEND, RC = {}, {}, {}, {}
+			tot.fish, tot.coin = 0, 0
+			sess0 = os.clock()
+		end)
 		head(P3, "Sesi")
 		row("Status")
 		row("Uptime")
-		row("Tangkapan")
+		row("Ronde")
 		row("Hit zona")
 		row("Tap otomatis")
 		row("FPS")
@@ -1150,14 +1191,14 @@ LP77t18ARxGfDevvhFsAAAAASUVORK5CYII=
 			return tostring(t)
 		end
 		local fps, acc, fr, lm = 60, 0, 0, -9
+		local coinPrev, lastR, watch = nil, AF.get().rounds, nil
 
 		local function vt(k, d)
 			local p = picks[k] or d
 			return (p and p.Parent) and p.Text or "?"
 		end
 
-		local function refreshInfo()
-			local s = AF.get()
+		local function rescan()
 			if os.clock() - lm > 2 then
 				lm = os.clock()
 				hud = scanHud()
@@ -1165,6 +1206,131 @@ LP77t18ARxGfDevvhFsAAAAASUVORK5CYII=
 					if not (picks[k] and picks[k].Parent) then picks[k] = resolve(p) end
 				end
 			end
+		end
+
+		local function num(t)
+			t = tostring(t):gsub(",", "")
+			local n, s = t:match("^([%d%.]+)([KMBTkmbt]?)$")
+			n = tonumber(n)
+			if not n then return end
+			return n * (({K = 1e3, M = 1e6, B = 1e9, T = 1e12})[s:upper()] or 1)
+		end
+
+		-- catch popup: name, rarity pill and "Length" are read from the screen
+		local function scanPopup()
+			local L, ln = {}
+			for _, d in ipairs(pg:GetDescendants()) do
+				if d:IsA("TextLabel") and d.Text ~= "" and not d:IsDescendantOf(gui) and not d:IsDescendantOf(AF.status.Parent) and vis(d) then
+					L[#L + 1] = d
+					if not ln and d.Text:match("^Length:") then ln = d end
+				end
+			end
+			if not ln then return end
+			local lx, ly = ln.AbsolutePosition.X, ln.AbsolutePosition.Y
+			local e = {len = tonumber(ln.Text:match("([%d%.]+)")), rar = "?", name = "?"}
+			local bw = 0
+			for _, d in ipairs(L) do
+				if d ~= ln then
+					local t, p = d.Text, d.AbsolutePosition
+					local dy = p.Y - ly
+					if math.abs(dy) < 40 and p.X < lx and t:match("^%a+$") and (RANK[t] or e.rar == "?") then
+						e.rar = t
+					elseif dy < -10 and dy > -330 and math.abs(p.X - lx) < 500 and t:match("^%a[%a%s'%-]+$") and d.AbsoluteSize.X > bw then
+						bw = d.AbsoluteSize.X
+						e.name = t
+					elseif math.abs(dy) < 60 then
+						local w = t:match("([%d%.,]+)%s*[Kk][Gg]") or t:match("^Weight:%s*([%d%.,]+)")
+						if w then e.wt = tonumber((w:gsub(",", ""))) end
+					end
+				end
+			end
+			return e
+		end
+
+		-- live session stats: coin gains, catches, rolling one hour window
+		local function statTick()
+			rescan()
+			local now = os.clock()
+			local gl = picks.g or hud.g
+			if gl and gl.Parent then
+				local c = num(gl.Text)
+				if c then
+					if coinPrev and c > coinPrev then
+						GAIN[#GAIN + 1] = {t = now, v = c - coinPrev}
+						tot.coin = tot.coin + c - coinPrev
+					end
+					coinPrev = c
+				end
+			end
+			local r = AF.get().rounds
+			if r > lastR then
+				lastR = r
+				watch = now
+			end
+			if watch then
+				if now - watch > 6 then
+					watch = nil
+				else
+					local e = scanPopup()
+					if e then
+						e.t = watch
+						watch = nil
+						EV[#EV + 1] = e
+						PEND[#PEND + 1] = e
+						tot.fish = tot.fish + 1
+						RC[e.rar] = (RC[e.rar] or 0) + 1
+					end
+				end
+			end
+			for i = #PEND, 1, -1 do
+				local e = PEND[i]
+				if now - e.t >= 7 then
+					local v = 0
+					for _, g in ipairs(GAIN) do
+						if g.t >= e.t - 2 and g.t <= e.t + 6 then v = v + g.v end
+					end
+					e.val = v
+					table.remove(PEND, i)
+				end
+			end
+			local cut = now - 3700
+			while EV[1] and EV[1].t < cut do table.remove(EV, 1) end
+			while GAIN[1] and GAIN[1].t < cut do table.remove(GAIN, 1) end
+		end
+
+		local function showStats()
+			local now = os.clock()
+			local win = math.min(now - sess0, 3600)
+			local cnt, gain, best, rich = 0, 0, nil, nil
+			for _, e in ipairs(EV) do
+				if e.t >= now - 3600 then
+					cnt = cnt + 1
+					if not best or (e.wt or e.len or 0) > (best.wt or best.len or 0) then best = e end
+					if e.val and (not rich or e.val > rich.val) then rich = e end
+				end
+			end
+			for _, g in ipairs(GAIN) do
+				if g.t >= now - 3600 then gain = gain + g.v end
+			end
+			local ready = win >= 60
+			info["Ikan/jam"].Text = ready and string.format("%.1f", cnt * 3600 / win) or "mengumpulkan..."
+			info["Koin/jam"].Text = ready and fm(math.floor(gain * 3600 / win)) or "mengumpulkan..."
+			info["Koin 1 jam"].Text = fm(math.floor(gain))
+			info["Total sesi"].Text = tot.fish .. " ikan | " .. fm(math.floor(tot.coin))
+
+			local function d(e, v) return e and (e.name .. " (" .. e.rar .. ") " .. v) or "-" end
+			info["Terberat (1 jam)"].Text = best and d(best, best.wt and (best.wt .. "kg") or (best.len and (best.len .. '"') or "?")) or "-"
+			info["Termahal (1 jam)"].Text = rich and d(rich, "+" .. fm(math.floor(rich.val))) or "-"
+			local ks, t = {}, {}
+			for k in pairs(RC) do ks[#ks + 1] = k end
+			table.sort(ks, function(a, b) return (RANK[a] or 0) > (RANK[b] or 0) end)
+			for _, k in ipairs(ks) do t[#t + 1] = k .. " " .. RC[k] end
+			info["Per rarity"].Text = #t > 0 and table.concat(t, "  ") or "-"
+		end
+
+		local function refreshInfo()
+			local s = AF.get()
+			rescan()
 			info.Gold.Text = fm(vt("g", hud.g))
 			info.Permata.Text = fm(vt("m", hud.m))
 			info.Luck.Text = vt("l", hud.l)
@@ -1173,7 +1339,8 @@ LP77t18ARxGfDevvhFsAAAAASUVORK5CYII=
 			info.Status.Text = s.on and (s.gauge and "Menangkap" or "Menunggu") or "OFF"
 			local u = math.floor(os.clock() - s.t0)
 			info.Uptime.Text = string.format("%d:%02d:%02d", math.floor(u / 3600), math.floor(u % 3600 / 60), u % 60)
-			info.Tangkapan.Text = tostring(s.rounds)
+			info.Ronde.Text = tostring(s.rounds)
+			showStats()
 			info["Hit zona"].Text = tostring(s.hits)
 			info["Tap otomatis"].Text = tostring(s.taps)
 			info.FPS.Text = tostring(fps)
@@ -1188,9 +1355,15 @@ LP77t18ARxGfDevvhFsAAAAASUVORK5CYII=
 			lab.Text = on and "ON" or "OFF"
 			lab.TextColor3 = on and RGB(120, 255, 160) or RGB(255, 120, 120)
 		end
+		local sacc = 0
 		cn(RS.Heartbeat, function(dt)
 			acc = acc + dt
 			fr = fr + 1
+			sacc = sacc + dt
+			if sacc >= 0.3 then
+				sacc = 0
+				pcall(statTick)
+			end
 			if acc >= 0.5 then
 				fps = math.floor(fr / acc + 0.5)
 				acc, fr = 0, 0
