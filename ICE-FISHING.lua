@@ -1,8 +1,8 @@
 --[[
-	CULEX AUTOFISH  v2.2
+	CULEX AUTOFISH  v2.3
 
 	auto reel + auto tap for the orange/white bar minigame, with a small
-	hub-style menu (profile / automatically / info).
+	hub-style menu (profile / automatically / session).
 
 	usage
 	  - run this file once. it saves itself as autofish_all.lua so the
@@ -757,7 +757,7 @@ LP77t18ARxGfDevvhFsAAAAASUVORK5CYII=
 		lbl(tb, {
 			Position = O(6, 0),
 			Size = U(1, -40, 1, 0),
-			Text = "CULEX AUTOFISH  [v2.2]",
+			Text = "CULEX AUTOFISH  [v2.3]",
 			Font = FB,
 			TextSize = 14,
 			TextColor3 = AC
@@ -971,14 +971,16 @@ LP77t18ARxGfDevvhFsAAAAASUVORK5CYII=
 		act(P2, "Pindah server", "Rejoin", function() AF.rejoin() end)
 		act(P2, "Matikan script", "Tutup", function() AF.kill() end)
 
-		-- info
-		local P3 = newPage("Info")
+		-- session (dulu "Info")
+		local P3 = newPage("Session")
 		local info, picks, picking, saved = {}, {}, nil, {}
 		local EV, GAIN, PEND, RC, tot = {}, {}, {}, {}, {fish = 0, coin = 0}
 		local sess0 = AF.get().t0
 		local RANK = {
+			Trash = 0,
 			Common = 1,
 			Uncommon = 2,
+			Unusual = 2,
 			Rare = 3,
 			Epic = 4,
 			Legendary = 5,
@@ -988,6 +990,25 @@ LP77t18ARxGfDevvhFsAAAAASUVORK5CYII=
 			Exotic = 7,
 			Divine = 8
 		}
+		-- warna rarity
+		local RCOL = {
+			Trash = RGB(140, 140, 150),
+			Common = RGB(255, 255, 255),
+			Uncommon = RGB(80, 230, 110),
+			Unusual = RGB(80, 230, 110),
+			Rare = RGB(60, 140, 255),
+			Epic = RGB(175, 85, 255),
+			Legendary = RGB(255, 150, 40),
+			Mythic = RGB(255, 205, 40),
+			Mythical = RGB(255, 205, 40),
+			Exotic = RGB(255, 60, 60),
+			Secret = RGB(255, 70, 190),
+			Divine = RGB(110, 240, 255)
+		}
+
+		local function rcol(r) return RCOL[r] or WH end
+
+		local function rich(r, t) return '<font color="#' .. rcol(r):ToHex() .. '">' .. t .. "</font>" end
 
 		local function path(d)
 			local t = {}
@@ -1037,19 +1058,63 @@ LP77t18ARxGfDevvhFsAAAAASUVORK5CYII=
 			end)
 		end
 
-		local function row(k, pk)
-			local c = card(P3, k)
-			info[k] = lbl(c, {
-				AnchorPoint = V2(1, 0.5),
-				Position = U(1, pk and -62 or -10, 0.5, 0),
-				Size = O(120, 24),
-				TextXAlignment = XR,
-				Font = FC,
-				TextColor3 = AC
+		-- section card: judul + baris key/value, gaya hub
+		local cur
+		local function item(c, p)
+			cur.n = cur.n + 1
+			p.LayoutOrder = cur.n
+			return mk(c, p, cur.f)
+		end
+
+		local function section(title)
+			local c = P3.add("Frame", {
+				Size = U(1, -6, 0, 0),
+				AutomaticSize = E.AutomaticSize.Y,
+				BackgroundColor3 = CD,
+				BackgroundTransparency = 0.1,
+				BorderSizePixel = 0
 			})
+			rnd(c, 6)
+			mk("UIListLayout", {SortOrder = E.SortOrder.LayoutOrder}, c)
+			mk("UIPadding", {PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4)}, c)
+			cur = {f = c, n = 0}
+			item("TextLabel", {
+				Size = U(1, 0, 0, 26),
+				BackgroundTransparency = 1,
+				Text = "   " .. title,
+				Font = FB,
+				TextSize = 13,
+				TextColor3 = WH,
+				TextXAlignment = XL
+			})
+		end
+
+		local function divider(f)
+			mk("Frame", {
+				Size = U(1, -16, 0, 1),
+				Position = U(0, 8, 1, -1),
+				BackgroundColor3 = WH,
+				BackgroundTransparency = 0.92,
+				BorderSizePixel = 0
+			}, f)
+		end
+
+		local function row(k, pk)
+			local f = item("Frame", {Size = U(1, 0, 0, 26), BackgroundTransparency = 1})
+			lbl(f, {Position = O(12, 0), Size = U(0.45, -12, 1, 0), Text = k, TextSize = 12, TextColor3 = RGB(225, 230, 240)})
+			info[k] = lbl(f, {
+				AnchorPoint = V2(1, 0.5),
+				Position = U(1, pk and -62 or -12, 0.5, 0),
+				Size = O(130, 24),
+				TextXAlignment = XR,
+				Font = FB,
+				TextSize = 12,
+				TextColor3 = WH
+			})
+			divider(f)
 			if pk then
-				local b = tbtn(c, {
-					Size = O(46, 22),
+				local b = tbtn(f, {
+					Size = O(46, 20),
 					BackgroundColor3 = SB,
 					Text = "Atur",
 					TextSize = 11,
@@ -1063,44 +1128,82 @@ LP77t18ARxGfDevvhFsAAAAASUVORK5CYII=
 		end
 
 		local function rowWide(k)
-			local c = card(P3, nil, 54)
-			lbl(c, {Position = O(10, 4), Size = U(1, -20, 0, 16), Text = k, TextColor3 = DIM, TextSize = 11})
-			info[k] = lbl(c, {
-				Position = O(10, 22),
-				Size = U(1, -20, 0, 28),
+			local f = item("Frame", {Size = U(1, 0, 0, 46), BackgroundTransparency = 1})
+			lbl(f, {Position = O(12, 3), Size = U(1, -24, 0, 14), Text = k, TextColor3 = DIM, TextSize = 11})
+			info[k] = lbl(f, {
+				Position = O(12, 18),
+				Size = U(1, -24, 0, 26),
 				TextWrapped = true,
 				TextYAlignment = E.TextYAlignment.Top,
-				Font = FC,
+				Font = FB,
 				TextSize = 12,
-				TextColor3 = AC
+				RichText = true
 			})
+			divider(f)
 		end
-		head(P3, "Akun & Game")
+
+		head(P3, "Session Controller")
+
+		section("Session User")
 		row("Gold", "g")
 		row("Permata", "m")
 		row("Luck", "l")
 		row("Cooler")
-		head(P3, "Live Session Stats")
+		row("Status")
+		row("Uptime")
+
+		section("Session Stats")
 		row("Ikan/jam")
 		row("Koin/jam")
 		row("Koin 1 jam")
 		row("Total sesi")
-		rowWide("Terberat (1 jam)")
-		rowWide("Termahal (1 jam)")
-		rowWide("Per rarity")
-		act(P3, "Statistik live", "Reset", function()
-			EV, GAIN, PEND, RC = {}, {}, {}, {}
-			tot.fish, tot.coin = 0, 0
-			sess0 = os.clock()
-		end)
-		head(P3, "Sesi")
-		row("Status")
-		row("Uptime")
 		row("Ronde")
 		row("Hit zona")
 		row("Tap otomatis")
 		row("FPS")
 		row("Ping")
+		rowWide("Terberat (1 jam)")
+		rowWide("Termahal (1 jam)")
+		rowWide("Per rarity")
+
+		-- tabel Last Fish Catched
+		section("Last Fish Catched")
+		local COL = {{0, 12, 0.36, -12}, {0.36, 0, 0.16, 0}, {0.52, 0, 0.22, 0}, {0.74, 0, 0.26, -12}}
+		local HDR = {"Name", "Size", "Rarity", "Price"}
+
+		local function cell(f, i, t, font, sz, col)
+			local c = COL[i]
+			return lbl(f, {
+				Position = U(c[1], c[2], 0, 0),
+				Size = U(c[3], c[4], 1, 0),
+				Text = t,
+				Font = font,
+				TextSize = sz,
+				TextColor3 = col,
+				TextXAlignment = (i == 4) and XR or XL,
+				TextTruncate = E.TextTruncate.AtEnd
+			})
+		end
+		local hf = item("Frame", {Size = U(1, 0, 0, 22), BackgroundTransparency = 1})
+		for i = 1, 4 do cell(hf, i, HDR[i], FN, 11, DIM) end
+		divider(hf)
+		local fish = {}
+		for i = 1, 5 do
+			local f = item("Frame", {Size = U(1, 0, 0, 24), BackgroundTransparency = 1})
+			fish[i] = {
+				name = cell(f, 1, "-", FB, 11, WH),
+				size = cell(f, 2, "", FN, 11, RGB(225, 230, 240)),
+				rar = cell(f, 3, "", FB, 11, WH),
+				price = cell(f, 4, "", FB, 11, RGB(225, 230, 240))
+			}
+			divider(f)
+		end
+
+		act(P3, "Statistik live", "Reset", function()
+			EV, GAIN, PEND, RC = {}, {}, {}, {}
+			tot.fish, tot.coin = 0, 0
+			sess0 = os.clock()
+		end)
 
 		-- manual pick: press "Atur", then tap the number on screen
 		cn(UIS.InputBegan, function(i)
@@ -1298,15 +1401,38 @@ LP77t18ARxGfDevvhFsAAAAASUVORK5CYII=
 			while GAIN[1] and GAIN[1].t < cut do table.remove(GAIN, 1) end
 		end
 
+		local function sizeOf(e)
+			if e.wt then return e.wt .. " kg" end
+			if e.len then return e.len .. '"' end
+			return "-"
+		end
+
+		local function showFish()
+			local n = #EV
+			for i = 1, 5 do
+				local f, e = fish[i], EV[n - i + 1]
+				if e then
+					f.name.Text = e.name
+					f.size.Text = sizeOf(e)
+					f.rar.Text = e.rar
+					f.rar.TextColor3 = rcol(e.rar)
+					f.price.Text = e.val and (fm(math.floor(e.val)) .. " C$") or "..."
+				else
+					f.name.Text = (i == 1) and "Belum ada tangkapan" or ""
+					f.size.Text, f.rar.Text, f.price.Text = "", "", ""
+				end
+			end
+		end
+
 		local function showStats()
 			local now = os.clock()
 			local win = math.min(now - sess0, 3600)
-			local cnt, gain, best, rich = 0, 0, nil, nil
+			local cnt, gain, best, rich_ = 0, 0, nil, nil
 			for _, e in ipairs(EV) do
 				if e.t >= now - 3600 then
 					cnt = cnt + 1
 					if not best or (e.wt or e.len or 0) > (best.wt or best.len or 0) then best = e end
-					if e.val and (not rich or e.val > rich.val) then rich = e end
+					if e.val and (not rich_ or e.val > rich_.val) then rich_ = e end
 				end
 			end
 			for _, g in ipairs(GAIN) do
@@ -1318,14 +1444,15 @@ LP77t18ARxGfDevvhFsAAAAASUVORK5CYII=
 			info["Koin 1 jam"].Text = fm(math.floor(gain))
 			info["Total sesi"].Text = tot.fish .. " ikan | " .. fm(math.floor(tot.coin))
 
-			local function d(e, v) return e and (e.name .. " (" .. e.rar .. ") " .. v) or "-" end
-			info["Terberat (1 jam)"].Text = best and d(best, best.wt and (best.wt .. "kg") or (best.len and (best.len .. '"') or "?")) or "-"
-			info["Termahal (1 jam)"].Text = rich and d(rich, "+" .. fm(math.floor(rich.val))) or "-"
+			local function d(e, v) return e and (rich(e.rar, e.name .. " (" .. e.rar .. ")") .. " " .. v) or "-" end
+			info["Terberat (1 jam)"].Text = d(best, best and sizeOf(best) or "")
+			info["Termahal (1 jam)"].Text = rich_ and d(rich_, "+" .. fm(math.floor(rich_.val))) or "-"
 			local ks, t = {}, {}
 			for k in pairs(RC) do ks[#ks + 1] = k end
 			table.sort(ks, function(a, b) return (RANK[a] or 0) > (RANK[b] or 0) end)
-			for _, k in ipairs(ks) do t[#t + 1] = k .. " " .. RC[k] end
-			info["Per rarity"].Text = #t > 0 and table.concat(t, "  ") or "-"
+			for _, k in ipairs(ks) do t[#t + 1] = rich(k, k .. " " .. RC[k]) end
+			info["Per rarity"].Text = #t > 0 and table.concat(t, "   ") or "-"
+			showFish()
 		end
 
 		local function refreshInfo()
@@ -1335,7 +1462,7 @@ LP77t18ARxGfDevvhFsAAAAASUVORK5CYII=
 			info.Permata.Text = fm(vt("m", hud.m))
 			info.Luck.Text = vt("l", hud.l)
 			info.Cooler.Text = hud.f and "PENUH" or vt("c", hud.c)
-			info.Cooler.TextColor3 = hud.f and RGB(255, 110, 110) or AC
+			info.Cooler.TextColor3 = hud.f and RGB(255, 110, 110) or WH
 			info.Status.Text = s.on and (s.gauge and "Menangkap" or "Menunggu") or "OFF"
 			local u = math.floor(os.clock() - s.t0)
 			info.Uptime.Text = string.format("%d:%02d:%02d", math.floor(u / 3600), math.floor(u % 3600 / 60), u % 60)
