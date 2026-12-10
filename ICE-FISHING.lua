@@ -1,8 +1,8 @@
 --[[
-	CULEX AUTOFISH  v2.3
+	CULEX AUTOFISH  v2.2
 
 	auto reel + auto tap for the orange/white bar minigame, with a small
-	hub-style menu (profile / automatically / session).
+	hub-style menu (profile / automatically / info).
 
 	usage
 	  - run this file once. it saves itself as autofish_all.lua so the
@@ -150,6 +150,8 @@ do
 				UIS.MouseIconEnabled = false
 			end
 		end)
+
+		-- input: clicks only land on the marked areas, the cursor is pinned before every press and release
 		local areaI, curX, curY = 1, 0, 0
 
 		local function areaPt()
@@ -167,7 +169,6 @@ do
 			end
 		end
 
-		-- input: every click lands on the safe point, never on a HUD button
 		local function pressDown()
 			lastInj = os.clock()
 			areaI = areaI % #C.TAP_AREAS + 1
@@ -555,7 +556,7 @@ do
 end
 
 -- ------------------------------------------------------------
--- menu: ui, tabs and hud info
+-- menu: ui, tabs and session stats
 -- ------------------------------------------------------------
 do
 	local AF = env.AF
@@ -777,6 +778,27 @@ LP77t18ARxGfDevvhFsAAAAASUVORK5CYII=
 			BorderSizePixel = 0
 		}, body)
 		rnd(side, 8)
+		local wf = mk("Frame", {
+			AnchorPoint = V2(0, 1),
+			Position = U(0, 6, 1, -6),
+			Size = U(1, -12, 0, 28),
+			BackgroundTransparency = 1
+		}, side)
+		local av2 = mk("ImageLabel", {
+			Size = O(24, 24),
+			Position = O(0, 2),
+			BackgroundColor3 = BG,
+			BorderSizePixel = 0
+		}, wf)
+		rnd(av2, 12)
+		lbl(wf, {
+			Position = O(30, 0),
+			Size = U(1, -30, 1, 0),
+			Text = "Welcome, " .. lp.DisplayName,
+			TextSize = 10,
+			TextColor3 = DIM,
+			TextTruncate = E.TextTruncate.AtEnd
+		})
 
 		-- pages and tabs
 		local pages, tabs, nt = {}, {}, 0
@@ -789,7 +811,7 @@ LP77t18ARxGfDevvhFsAAAAASUVORK5CYII=
 			end
 		end
 
-		local function newPage(name)
+		local function newPage(name, title)
 			nt = nt + 1
 			local b = mk("TextButton", {
 				Size = U(1, -10, 0, 34),
@@ -831,12 +853,12 @@ LP77t18ARxGfDevvhFsAAAAASUVORK5CYII=
 				return mk(c, p, f)
 			end
 			P.add("TextLabel", {
-				Size = U(1, 0, 0, 30),
+				Size = U(1, 0, 0, title and 24 or 30),
 				BackgroundTransparency = 1,
-				Text = name,
+				Text = title or name,
 				Font = FB,
-				TextSize = 20,
-				TextColor3 = WH,
+				TextSize = title and 14 or 20,
+				TextColor3 = title and AC or WH,
 				TextXAlignment = XL
 			})
 			return P
@@ -941,6 +963,7 @@ LP77t18ARxGfDevvhFsAAAAASUVORK5CYII=
 			pcall(function()
 				av.Image = Players:GetUserThumbnailAsync(lp.UserId, E.ThumbnailType.HeadShot, E.ThumbnailSize.Size150x150)
 			end)
+			pcall(function() av2.Image = av.Image end)
 		end)
 		local ex = "?"
 		pcall(function() ex = identifyexecutor() end)
@@ -971,44 +994,55 @@ LP77t18ARxGfDevvhFsAAAAASUVORK5CYII=
 		act(P2, "Pindah server", "Rejoin", function() AF.rejoin() end)
 		act(P2, "Matikan script", "Tutup", function() AF.kill() end)
 
-		-- session (dulu "Info")
-		local P3 = newPage("Session")
+		-- session
+		local P3 = newPage("Session", "Session Controller")
 		local info, picks, picking, saved = {}, {}, nil, {}
-		local EV, GAIN, PEND, RC, tot = {}, {}, {}, {}, {fish = 0, coin = 0}
+		local EV, GAIN, PEND, RC, LAST, tot = {}, {}, {}, {}, {}, {fish = 0, coin = 0}
 		local sess0 = AF.get().t0
 		local RANK = {
-			Trash = 0,
 			Common = 1,
 			Uncommon = 2,
-			Unusual = 2,
 			Rare = 3,
 			Epic = 4,
 			Legendary = 5,
-			Mythic = 6,
-			Mythical = 6,
-			Secret = 7,
-			Exotic = 7,
-			Divine = 8
+			Exotic = 6,
+			Mythic = 7,
+			Mythical = 7,
+			Secret = 8,
+			Divine = 9
 		}
-		-- warna rarity
 		local RCOL = {
-			Trash = RGB(140, 140, 150),
-			Common = RGB(255, 255, 255),
-			Uncommon = RGB(80, 230, 110),
-			Unusual = RGB(80, 230, 110),
-			Rare = RGB(60, 140, 255),
-			Epic = RGB(175, 85, 255),
-			Legendary = RGB(255, 150, 40),
-			Mythic = RGB(255, 205, 40),
-			Mythical = RGB(255, 205, 40),
-			Exotic = RGB(255, 60, 60),
-			Secret = RGB(255, 70, 190),
-			Divine = RGB(110, 240, 255)
+			Common = {255, 255, 255},
+			Uncommon = {80, 220, 120},
+			Rare = {60, 150, 255},
+			Epic = {170, 90, 255},
+			Legendary = {255, 150, 30},
+			Exotic = {255, 70, 70},
+			Mythic = {255, 205, 60},
+			Mythical = {255, 205, 60},
+			Secret = {255, 95, 210},
+			Divine = {120, 240, 255}
 		}
 
-		local function rcol(r) return RCOL[r] or WH end
+		local function rcol(r)
+			local c = RCOL[r] or {170, 175, 190}
+			return RGB(c[1], c[2], c[3])
+		end
 
-		local function rich(r, t) return '<font color="#' .. rcol(r):ToHex() .. '">' .. t .. "</font>" end
+		local function rhex(r)
+			local c = RCOL[r] or {170, 175, 190}
+			return string.format("#%02X%02X%02X", c[1], c[2], c[3])
+		end
+
+		local function esc(s)
+			return (tostring(s):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
+		end
+
+		local function resetStats()
+			EV, GAIN, PEND, RC, LAST = {}, {}, {}, {}, {}
+			tot.fish, tot.coin = 0, 0
+			sess0 = os.clock()
+		end
 
 		local function path(d)
 			local t = {}
@@ -1057,153 +1091,139 @@ LP77t18ARxGfDevvhFsAAAAASUVORK5CYII=
 				writefile("autofish_pick.txt", table.concat(t, "\n"))
 			end)
 		end
+		local TB = {}
 
-		-- section card: judul + baris key/value, gaya hub
-		local cur
-		local function item(c, p)
-			cur.n = cur.n + 1
-			p.LayoutOrder = cur.n
-			return mk(c, p, cur.f)
-		end
-
-		local function section(title)
+		local function sect(title, rows, extra)
 			local c = P3.add("Frame", {
-				Size = U(1, -6, 0, 0),
-				AutomaticSize = E.AutomaticSize.Y,
+				Size = U(1, -6, 0, 30 + rows * 20 + (extra or 0)),
 				BackgroundColor3 = CD,
 				BackgroundTransparency = 0.1,
 				BorderSizePixel = 0
 			})
 			rnd(c, 6)
-			mk("UIListLayout", {SortOrder = E.SortOrder.LayoutOrder}, c)
-			mk("UIPadding", {PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4)}, c)
-			cur = {f = c, n = 0}
-			item("TextLabel", {
-				Size = U(1, 0, 0, 26),
-				BackgroundTransparency = 1,
-				Text = "   " .. title,
-				Font = FB,
-				TextSize = 13,
-				TextColor3 = WH,
-				TextXAlignment = XL
-			})
+			mk("UIStroke", {Color = RGB(46, 56, 80), Thickness = 1}, c)
+			lbl(c, {Position = O(10, 5), Size = U(1, -20, 0, 18), Text = title, Font = FB, TextSize = 12})
+			return c
 		end
 
-		local function divider(f)
-			mk("Frame", {
-				Size = U(1, -16, 0, 1),
-				Position = U(0, 8, 1, -1),
-				BackgroundColor3 = WH,
-				BackgroundTransparency = 0.92,
-				BorderSizePixel = 0
-			}, f)
-		end
-
-		local function row(k, pk)
-			local f = item("Frame", {Size = U(1, 0, 0, 26), BackgroundTransparency = 1})
-			lbl(f, {Position = O(12, 0), Size = U(0.45, -12, 1, 0), Text = k, TextSize = 12, TextColor3 = RGB(225, 230, 240)})
-			info[k] = lbl(f, {
-				AnchorPoint = V2(1, 0.5),
-				Position = U(1, pk and -62 or -12, 0.5, 0),
-				Size = O(130, 24),
+		local function kv(c, i, k, pk, lt)
+			local y = 28 + i * 20
+			lbl(c, {Position = O(10, y), Size = O(110, 20), Text = lt or k, TextColor3 = DIM, TextSize = 11})
+			info[k] = lbl(c, {
+				Position = U(0, 120, 0, y),
+				Size = U(1, pk and -186 or -130, 0, 20),
 				TextXAlignment = XR,
 				Font = FB,
-				TextSize = 12,
-				TextColor3 = WH
+				TextSize = 11,
+				RichText = true,
+				TextTruncate = E.TextTruncate.AtEnd
 			})
-			divider(f)
 			if pk then
-				local b = tbtn(f, {
-					Size = O(46, 20),
+				local b = mk("TextButton", {
+					AnchorPoint = V2(1, 0),
+					Position = U(1, -8, 0, y + 2),
+					Size = O(44, 16),
 					BackgroundColor3 = SB,
+					BorderSizePixel = 0,
 					Text = "Atur",
-					TextSize = 11,
-					TextColor3 = AC
-				})
+					Font = FB,
+					TextSize = 10,
+					TextColor3 = AC,
+					AutoButtonColor = false
+				}, c)
+				rnd(b, 4)
 				b.Activated:Connect(function()
 					picking = pk
 					AF.log("tap angka " .. k .. " di layar...")
 				end)
 			end
 		end
+		local cA = sect("Session User", 6)
+		kv(cA, 0, "Gold", "g")
+		kv(cA, 1, "Permata", "m")
+		kv(cA, 2, "Luck", "l")
+		kv(cA, 3, "Cooler")
+		kv(cA, 4, "Status")
+		kv(cA, 5, "Uptime")
+		local cB = sect("Live Session Stats", 5)
+		kv(cB, 0, "Ikan/jam")
+		kv(cB, 1, "Koin/jam")
+		kv(cB, 2, "Koin 1 jam")
+		kv(cB, 3, "Total sesi")
+		kv(cB, 4, "FPS / Ping")
+		local cC = sect("Per Rarity (sesi)", 0, 34)
+		info["Per rarity"] = lbl(cC, {
+			Position = O(10, 26),
+			Size = U(1, -20, 0, 34),
+			TextWrapped = true,
+			TextYAlignment = E.TextYAlignment.Top,
+			Font = FB,
+			TextSize = 11,
+			RichText = true
+		})
+		local cD = sect("Highlights (1 jam)", 2)
+		kv(cD, 0, "Terberat")
+		kv(cD, 1, "Termahal")
+		local cE = sect("Last Fish Catched", 0, 18 + 5 * 18 + 8)
+		local COL = {{0, 10, 0.38}, {0.4, 0, 0.16}, {0.58, 0, 0.22}, {0.8, -10, 0.2}}
 
-		local function rowWide(k)
-			local f = item("Frame", {Size = U(1, 0, 0, 46), BackgroundTransparency = 1})
-			lbl(f, {Position = O(12, 3), Size = U(1, -24, 0, 14), Text = k, TextColor3 = DIM, TextSize = 11})
-			info[k] = lbl(f, {
-				Position = O(12, 18),
-				Size = U(1, -24, 0, 26),
-				TextWrapped = true,
-				TextYAlignment = E.TextYAlignment.Top,
-				Font = FB,
-				TextSize = 12,
-				RichText = true
-			})
-			divider(f)
-		end
-
-		head(P3, "Session Controller")
-
-		section("Session User")
-		row("Gold", "g")
-		row("Permata", "m")
-		row("Luck", "l")
-		row("Cooler")
-		row("Status")
-		row("Uptime")
-
-		section("Session Stats")
-		row("Ikan/jam")
-		row("Koin/jam")
-		row("Koin 1 jam")
-		row("Total sesi")
-		row("Ronde")
-		row("Hit zona")
-		row("Tap otomatis")
-		row("FPS")
-		row("Ping")
-		rowWide("Terberat (1 jam)")
-		rowWide("Termahal (1 jam)")
-		rowWide("Per rarity")
-
-		-- tabel Last Fish Catched
-		section("Last Fish Catched")
-		local COL = {{0, 12, 0.36, -12}, {0.36, 0, 0.16, 0}, {0.52, 0, 0.22, 0}, {0.74, 0, 0.26, -12}}
-		local HDR = {"Name", "Size", "Rarity", "Price"}
-
-		local function cell(f, i, t, font, sz, col)
-			local c = COL[i]
-			return lbl(f, {
-				Position = U(c[1], c[2], 0, 0),
-				Size = U(c[3], c[4], 1, 0),
-				Text = t,
-				Font = font,
-				TextSize = sz,
+		local function cell(y, ci, txt, col, al)
+			local d = COL[ci]
+			return lbl(cE, {
+				Position = U(d[1], d[2], 0, y),
+				Size = U(d[3], 0, 0, 18),
+				Text = txt,
 				TextColor3 = col,
-				TextXAlignment = (i == 4) and XR or XL,
+				TextSize = 10,
+				Font = FB,
+				TextXAlignment = al or XL,
 				TextTruncate = E.TextTruncate.AtEnd
 			})
 		end
-		local hf = item("Frame", {Size = U(1, 0, 0, 22), BackgroundTransparency = 1})
-		for i = 1, 4 do cell(hf, i, HDR[i], FN, 11, DIM) end
-		divider(hf)
-		local fish = {}
+		local HD = {"Name", "Size", "Rarity", "Price"}
+		for ci = 1, 4 do cell(28, ci, HD[ci], DIM, ci == 4 and XR or XL) end
+		mk("Frame", {
+			Position = O(10, 46),
+			Size = U(1, -20, 0, 1),
+			BackgroundColor3 = RGB(46, 56, 80),
+			BorderSizePixel = 0
+		}, cE)
 		for i = 1, 5 do
-			local f = item("Frame", {Size = U(1, 0, 0, 24), BackgroundTransparency = 1})
-			fish[i] = {
-				name = cell(f, 1, "-", FB, 11, WH),
-				size = cell(f, 2, "", FN, 11, RGB(225, 230, 240)),
-				rar = cell(f, 3, "", FB, 11, WH),
-				price = cell(f, 4, "", FB, 11, RGB(225, 230, 240))
-			}
-			divider(f)
+			local y = 48 + (i - 1) * 18
+			TB[i] = {cell(y, 1, "", WH), cell(y, 2, "", WH), cell(y, 3, "", WH), cell(y, 4, "", WH, XR)}
 		end
+		local nr = P3.add("Frame", {Size = U(1, -6, 0, 30), BackgroundTransparency = 1})
 
-		act(P3, "Statistik live", "Reset", function()
-			EV, GAIN, PEND, RC = {}, {}, {}, {}
-			tot.fish, tot.coin = 0, 0
-			sess0 = os.clock()
-		end)
+		local function nav(x, txt, fn)
+			local b = mk("TextButton", {
+				Position = U(x, x > 0 and 3 or 0, 0, 0),
+				Size = U(0.5, -3, 1, 0),
+				BackgroundColor3 = CD,
+				BackgroundTransparency = 0.1,
+				BorderSizePixel = 0,
+				Text = "  " .. txt,
+				Font = FB,
+				TextSize = 11,
+				TextColor3 = WH,
+				TextXAlignment = XL,
+				AutoButtonColor = false
+			}, nr)
+			rnd(b, 6)
+			mk("UIStroke", {Color = RGB(46, 56, 80), Thickness = 1}, b)
+			lbl(b, {
+				AnchorPoint = V2(1, 0.5),
+				Position = U(1, -8, 0.5, 0),
+				Size = O(14, 20),
+				Text = ">",
+				Font = FB,
+				TextSize = 13,
+				TextColor3 = DIM,
+				TextXAlignment = XR
+			})
+			b.Activated:Connect(fn)
+		end
+		nav(0, "Automatically", function() show("Automatically") end)
+		nav(0.5, "Reset Statistik", resetStats)
 
 		-- manual pick: press "Atur", then tap the number on screen
 		cn(UIS.InputBegan, function(i)
@@ -1380,6 +1400,8 @@ LP77t18ARxGfDevvhFsAAAAASUVORK5CYII=
 						watch = nil
 						EV[#EV + 1] = e
 						PEND[#PEND + 1] = e
+						table.insert(LAST, 1, e)
+						if #LAST > 5 then table.remove(LAST) end
 						tot.fish = tot.fish + 1
 						RC[e.rar] = (RC[e.rar] or 0) + 1
 					end
@@ -1401,38 +1423,15 @@ LP77t18ARxGfDevvhFsAAAAASUVORK5CYII=
 			while GAIN[1] and GAIN[1].t < cut do table.remove(GAIN, 1) end
 		end
 
-		local function sizeOf(e)
-			if e.wt then return e.wt .. " kg" end
-			if e.len then return e.len .. '"' end
-			return "-"
-		end
-
-		local function showFish()
-			local n = #EV
-			for i = 1, 5 do
-				local f, e = fish[i], EV[n - i + 1]
-				if e then
-					f.name.Text = e.name
-					f.size.Text = sizeOf(e)
-					f.rar.Text = e.rar
-					f.rar.TextColor3 = rcol(e.rar)
-					f.price.Text = e.val and (fm(math.floor(e.val)) .. " C$") or "..."
-				else
-					f.name.Text = (i == 1) and "Belum ada tangkapan" or ""
-					f.size.Text, f.rar.Text, f.price.Text = "", "", ""
-				end
-			end
-		end
-
 		local function showStats()
 			local now = os.clock()
 			local win = math.min(now - sess0, 3600)
-			local cnt, gain, best, rich_ = 0, 0, nil, nil
+			local cnt, gain, best, rich = 0, 0, nil, nil
 			for _, e in ipairs(EV) do
 				if e.t >= now - 3600 then
 					cnt = cnt + 1
 					if not best or (e.wt or e.len or 0) > (best.wt or best.len or 0) then best = e end
-					if e.val and (not rich_ or e.val > rich_.val) then rich_ = e end
+					if e.val and (not rich or e.val > rich.val) then rich = e end
 				end
 			end
 			for _, g in ipairs(GAIN) do
@@ -1444,35 +1443,46 @@ LP77t18ARxGfDevvhFsAAAAASUVORK5CYII=
 			info["Koin 1 jam"].Text = fm(math.floor(gain))
 			info["Total sesi"].Text = tot.fish .. " ikan | " .. fm(math.floor(tot.coin))
 
-			local function d(e, v) return e and (rich(e.rar, e.name .. " (" .. e.rar .. ")") .. " " .. v) or "-" end
-			info["Terberat (1 jam)"].Text = d(best, best and sizeOf(best) or "")
-			info["Termahal (1 jam)"].Text = rich_ and d(rich_, "+" .. fm(math.floor(rich_.val))) or "-"
+			local function d(e, v)
+				if not e then return "-" end
+				return esc(e.name) .. " <font color=\"" .. rhex(e.rar) .. "\">" .. esc(e.rar) .. "</font> " .. v
+			end
+			info["Terberat"].Text = d(best, best and (best.wt and (best.wt .. "kg") or (best.len and (best.len .. '"') or "?")) or "")
+			info["Termahal"].Text = d(rich, rich and ("+" .. fm(math.floor(rich.val))) or "")
 			local ks, t = {}, {}
 			for k in pairs(RC) do ks[#ks + 1] = k end
 			table.sort(ks, function(a, b) return (RANK[a] or 0) > (RANK[b] or 0) end)
-			for _, k in ipairs(ks) do t[#t + 1] = rich(k, k .. " " .. RC[k]) end
+			for _, k in ipairs(ks) do
+				t[#t + 1] = "<font color=\"" .. rhex(k) .. "\">" .. esc(k) .. " " .. RC[k] .. "</font>"
+			end
 			info["Per rarity"].Text = #t > 0 and table.concat(t, "   ") or "-"
-			showFish()
+			for i = 1, 5 do
+				local e, r = LAST[i], TB[i]
+				if e then
+					r[1].Text = e.name
+					r[2].Text = e.wt and (e.wt .. "kg") or (e.len and (e.len .. '"') or "?")
+					r[3].Text = e.rar
+					r[3].TextColor3 = rcol(e.rar)
+					r[4].Text = e.val and fm(math.floor(e.val)) or "..."
+				else
+					for j = 1, 4 do r[j].Text = "" end
+				end
+			end
 		end
 
 		local function refreshInfo()
 			local s = AF.get()
 			rescan()
-			info.Gold.Text = fm(vt("g", hud.g))
-			info.Permata.Text = fm(vt("m", hud.m))
-			info.Luck.Text = vt("l", hud.l)
-			info.Cooler.Text = hud.f and "PENUH" or vt("c", hud.c)
-			info.Cooler.TextColor3 = hud.f and RGB(255, 110, 110) or WH
+			info.Gold.Text = esc(fm(vt("g", hud.g)))
+			info.Permata.Text = esc(fm(vt("m", hud.m)))
+			info.Luck.Text = esc(vt("l", hud.l))
+			info.Cooler.Text = hud.f and "<font color=\"#FF6E6E\">PENUH</font>" or esc(vt("c", hud.c))
 			info.Status.Text = s.on and (s.gauge and "Menangkap" or "Menunggu") or "OFF"
 			local u = math.floor(os.clock() - s.t0)
 			info.Uptime.Text = string.format("%d:%02d:%02d", math.floor(u / 3600), math.floor(u % 3600 / 60), u % 60)
-			info.Ronde.Text = tostring(s.rounds)
 			showStats()
-			info["Hit zona"].Text = tostring(s.hits)
-			info["Tap otomatis"].Text = tostring(s.taps)
-			info.FPS.Text = tostring(fps)
 			local ok, p = pcall(function() return math.floor(lp:GetNetworkPing() * 1000) end)
-			info.Ping.Text = ok and (p .. " ms") or "?"
+			info["FPS / Ping"].Text = fps .. " fps | " .. (ok and (p .. " ms") or "?")
 		end
 
 		local function refresh()
