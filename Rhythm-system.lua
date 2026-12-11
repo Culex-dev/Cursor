@@ -1,4 +1,4 @@
---[[ CULEX RHYTHM [v1.0]
+--[[ CULEX RHYTHM [v1.1]
      Base: "Rhythm System Hub" by Stizzyyy (rscripts.net/@Stizzyyy) - free & keyless.
      Re-skin CULEX: menu Main & Theme dihapus, tema biru gelap, logo CULEX transparan di background.
      HP: tombol logo bulat = buka/tutup menu (bisa digeser) · PC: RightShift = menu · F6 = pause ]]
@@ -67,15 +67,18 @@ local function b64dec(str)
 	end
 	return table.concat(out)
 end
+local LOGO_ERR = ""
 local function logoImage()
 	local id = tostring(LOGO_ID or "")
 	if id ~= "" then return id:find("://") and id or ("rbxassetid://" .. id) end
-	-- tulis logo ke workspace executor lalu muat (butuh writefile + getcustomasset)
-	local ok, a = pcall(function()
-		if not isfile("culex_logo_v2.png") then writefile("culex_logo_v2.png", b64dec(LOGO_B64)) end
-		return getcustomasset("culex_logo_v2.png")
-	end)
-	return (ok and a) or ""
+	local gca = getcustomasset or getsynasset or (syn and syn.getcustomasset)
+	if not writefile then LOGO_ERR = "executor tidak punya writefile" return "" end
+	if not gca then LOGO_ERR = "executor tidak punya getcustomasset" return "" end
+	local ok, e = pcall(writefile, "culex_logo_v2.png", b64dec(LOGO_B64))
+	if not ok then LOGO_ERR = "writefile gagal: " .. tostring(e) return "" end
+	local ok2, r = pcall(gca, "culex_logo_v2.png")
+	if not (ok2 and type(r) == "string" and r ~= "") then LOGO_ERR = "getcustomasset gagal: " .. tostring(r) return "" end
+	return r
 end
 local LOGO = logoImage()
 
@@ -107,7 +110,7 @@ end
 ----------------------------------------------------------------- window
 local W, Hh = 560, 370
 local Win = inst("Frame", {Size = UDim2.fromOffset(W, Hh), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BorderSizePixel = 0, Active = true,
-	BackgroundColor3 = C.bg, BackgroundTransparency = 0.06}, Gui)
+	BackgroundColor3 = C.bg, BackgroundTransparency = 0.06, ZIndex = 10}, Gui)
 corner(Win, 12) stroke(Win, C.stroke, 0.2)
 local fit = inst("UIScale", {}, Win)
 local function refit() local v = workspace.CurrentCamera.ViewportSize fit.Scale = math.clamp(math.min((v.Y - 60) / Hh, (v.X - 20) / W), 0.45, 1) end
@@ -126,7 +129,7 @@ if LOGO ~= "" then
 else
 	th(inst("TextLabel", {Text = "C", FontFace = face(BOLD), TextSize = 20, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1)}, Av), "TextColor3", "clay")
 end
-th(inst("TextLabel", {Text = "CULEX RHYTHM  [v1.0]", FontFace = face(BOLD), TextSize = 18, BackgroundTransparency = 1,
+th(inst("TextLabel", {Text = "CULEX RHYTHM  [v1.1]", FontFace = face(BOLD), TextSize = 18, BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(64, 0), Size = UDim2.new(1, -110, 1, 0), TextXAlignment = Enum.TextXAlignment.Left}, Top), "TextColor3", "clay")
 local Hide = th(inst("TextButton", {Text = "–", FontFace = face(BOLD), TextSize = 22, BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5),
 	Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(32, 32), AutoButtonColor = false}, Top), "TextColor3", "muted")
@@ -136,7 +139,7 @@ dragify(Top, Win)
 
 -- tombol logo bulat buat buka/tutup menu (selalu ada di HP; di PC muncul kalau menu disembunyikan)
 local Tog = inst("TextButton", {Text = LOGO == "" and "C" or "", FontFace = face(BOLD), TextSize = 22, TextColor3 = C.clay, AutoButtonColor = false,
-	BackgroundColor3 = C.bg, BackgroundTransparency = 0.1, Position = UDim2.new(0, 14, 0.5, -26), Size = UDim2.fromOffset(52, 52)}, Gui)
+	BackgroundColor3 = C.bg, BackgroundTransparency = 0.1, Position = UDim2.new(0, 14, 0.5, -26), Size = UDim2.fromOffset(52, 52), ZIndex = 11}, Gui)
 corner(Tog, "pill") stroke(Tog, C.clay, 0).Thickness = 2
 if LOGO ~= "" then inst("ImageLabel", {Image = LOGO, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.78, 0.78)}, Tog) end
 pressable(Tog) dragify(Tog, Tog)
@@ -298,7 +301,7 @@ function UI.el:label(text)
 end
 
 ----------------------------------------------------------------- notifikasi
-local Toasts = inst("Frame", {AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 60), Size = UDim2.fromOffset(360, 400), BackgroundTransparency = 1}, Gui)
+local Toasts = inst("Frame", {AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 60), Size = UDim2.fromOffset(360, 400), BackgroundTransparency = 1, ZIndex = 12}, Gui)
 inst("UIListLayout", {Padding = UDim.new(0, 8), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder}, Toasts)
 local toastN = 0
 local function notify(title, text, col)
@@ -778,6 +781,10 @@ function H.Unload()
 	if G.CULEX_RS == H then G.CULEX_RS = nil end
 end
 notify("CULEX", UIS.KeyboardEnabled and "Ready · RightShift menu · F6 pause" or "Ready · tap logo buat buka menu")
+if LOGO == "" then
+	local ex = "?" pcall(function() ex = identifyexecutor() end)
+	notify("Logo gagal dimuat", LOGO_ERR .. " · executor: " .. tostring(ex) .. ". Isi LOGO_ID pakai Image ID Roblox.", RED)
+end
 print("[CULEX] Rhythm System · based on Rhythm System Hub by Stizzyyy")
 
 end
