@@ -230,8 +230,10 @@ local function startFishing()
 	local best, dist
 	for _, d in ipairs(workspace:GetDescendants()) do
 		if d:IsA("ProximityPrompt") and d.Enabled and d.ActionText == "Start Fishing" then
-			local p = d.Parent
-			local pos = (p:IsA("Attachment") and p.WorldPosition) or (p:IsA("BasePart") and p.Position) or (p:IsA("Model") and p:GetPivot().Position)
+			local p, pos = d.Parent, nil
+			if p:IsA("Attachment") then pos = p.WorldPosition
+			elseif p:IsA("BasePart") then pos = p.Position
+			elseif p:IsA("Model") then pos = p:GetPivot().Position end
 			if pos then
 				local m = (pos - hrp.Position).Magnitude
 				if m <= d.MaxActivationDistance + 2 and (not dist or m < dist) then best, dist = d, m end
@@ -612,51 +614,6 @@ LP77t18ARxGfDevvhFsAAAAASUVORK5CYII=
 			p.X = nil
 			p.R = nil
 			p.BorderSizePixel = 0
-			p.AutoButtonColor = false
-			p.Font = FB
-			p.TextSize = p.TextSize or 12
-			p.TextColor3 = p.TextColor3 or WH
-			p.AnchorPoint = V2(1, 0.5)
-			p.Position = U(1, x, 0.5, 0)
-			local b = mk("TextButton", p, par)
-			rnd(b, r)
-			return b
-		end
-
-		-- layout
-		local K, W, H, h = C.MENU, 480, 300, 44
-
-		local function SZ() return math.floor(h * K + 0.5) end
-		local applyScale
-		local logo = logoAsset()
-		local root = mk("Frame", {
-			Size = O(SZ(), SZ()),
-			AnchorPoint = V2(1, 0),
-			Position = U(1, -8, 0.3, 0),
-			BackgroundTransparency = 1
-		}, gui)
-		local body = mk("Frame", {
-			Size = O(W, H),
-			BackgroundColor3 = BG,
-			BackgroundTransparency = 0.1,
-			BorderSizePixel = 0,
-			Visible = false
-		}, root)
-		rnd(body, 8)
-		local sc = mk("UIScale", {Scale = K}, body)
-		mk("ImageLabel", {
-			Size = O(170, 170),
-			AnchorPoint = V2(0.5, 0.5),
-			Position = O(138 + (W - 146) / 2, h + 8 + (H - h - 14) / 2),
-			BackgroundTransparency = 1,
-			Image = logo or "",
-			ImageTransparency = 0.9
-		}, body)
-		local btn = mk("ImageButton", {
-			Size = O(SZ(), SZ()),
-			BackgroundTransparency = 1,
-			AutoButtonColor = false,
-			BorderSizePixel = 0
 			p.AutoButtonColor = false
 			p.Font = FB
 			p.TextSize = p.TextSize or 12
@@ -1513,4 +1470,4 @@ LP77t18ARxGfDevvhFsAAAAASUVORK5CYII=
 		AF.log("menu siap")
 	end)
 	if not okM then AF.log("MENU ERROR:", errM) end
-	end
+end
