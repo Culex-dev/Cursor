@@ -50,7 +50,7 @@ RESCAN = 0.1,
 		VCLICK = false, -- true = klik lewat VIM, kursor executor tidak dipakai
 		AUTO_START = true, START_WAIT = 2.5, START_RETRY = 4,
 		RECAST = 45, STUCK = 8,
-		HIDE_CURSOR = false,
+		HIDE_CURSOR = true,
 		KEY = E.KeyCode.K, -- tombol ON/OFF di keyboard (nil = tidak ada)
 		AFK = true,
 		LABEL = true,
@@ -205,37 +205,47 @@ local function setHold(s)
 		end
 
 		local function clickGui(o)
-			forceRelease()
-			if typeof(firesignal) == "function" and o:IsA("GuiButton") then
-				if pcall(function()
-					firesignal(o.MouseButton1Down)
-					firesignal(o.MouseButton1Click)
-					firesignal(o.Activated)
-					end) then
-					return
-				end
-			end
-			local p, s = o.AbsolutePosition, o.AbsoluteSize
-			if s.X < 4 or s.Y < 4 then return end
-			local x, y = p.X + s.X / 2, p.Y + s.Y / 2 + GS:GetGuiInset().Y
-			if typeof(mousemoveabs) == "function" then pcall(mousemoveabs, x, y) end
-			pcall(function()
-				VIM:SendMouseButtonEvent(x, y, 0, true, game, 1)
-				task.wait(0.06)
-				VIM:SendMouseButtonEvent(x, y, 0, false, game, 1)
-			end)
+	local btn = o:IsA("GuiButton") and o
+	if not btn and o.Parent then
+		local found = {}
+		for _, d in ipairs(o.Parent:GetDescendants()) do
+			if d:IsA("GuiButton") then found[#found + 1] = d end
 		end
+		if #found == 1 then btn = found[1] end
+	end
+	if btn then
+		pcall(firesignal, btn.MouseButton1Down)
+		pcall(firesignal, btn.MouseButton1Click)
+		pcall(firesignal, btn.Activated)
+	else
+		game:GetService("StarterGui"):SetCore("SendNotification",
+			{Title = "Culex", Text = o.ClassName .. " " .. o:GetFullName(), Duration = 20})
+	end
+end
 
-		local function startFishing()
-			if findBtn("stop fishing") then return end
-			local b = findBtn("start fishing")
-			if b then
-				log("Start Fishing")
-				clickGui(b)
+local function startFishing()
+	if findBtn("stop fishing") then return end
+	local hrp = lp.Character and lp.Character:FindFirstChild("HumanoidRootPart")
+	if not hrp then return end
+	local best, dist
+	for _, d in ipairs(workspace:GetDescendants()) do
+		if d:IsA("ProximityPrompt") and d.Enabled and d.ActionText == "Start Fishing" then
+			local p = d.Parent
+			local pos = (p:IsA("Attachment") and p.WorldPosition) or (p:IsA("BasePart") and p.Position) or (p:IsA("Model") and p:GetPivot().Position)
+			if pos then
+				local m = (pos - hrp.Position).Magnitude
+				if m <= d.MaxActivationDistance + 2 and (not dist or m < dist) then best, dist = d, m end
 			end
 		end
+	end
+	if not best then log("Prompt tidak ketemu") return end
+	log("Start Fishing")
+	best:InputHoldBegin()
+	task.wait(best.HoldDuration + 0.1)
+	best:InputHoldEnd()
+end
 
-		local function recast()
+local function recast()
 			local b = findBtn("stop fishing")
 			if b then
 				log("Recast")
@@ -646,6 +656,51 @@ LP77t18ARxGfDevvhFsAAAAASUVORK5CYII=
 			Size = O(SZ(), SZ()),
 			BackgroundTransparency = 1,
 			AutoButtonColor = false,
+			BorderSizePixel = 0
+			p.AutoButtonColor = false
+			p.Font = FB
+			p.TextSize = p.TextSize or 12
+			p.TextColor3 = p.TextColor3 or WH
+			p.AnchorPoint = V2(1, 0.5)
+			p.Position = U(1, x, 0.5, 0)
+			local b = mk("TextButton", p, par)
+			rnd(b, r)
+			return b
+		end
+
+		-- layout
+		local K, W, H, h = C.MENU, 480, 300, 44
+
+		local function SZ() return math.floor(h * K + 0.5) end
+		local applyScale
+		local logo = logoAsset()
+		local root = mk("Frame", {
+			Size = O(SZ(), SZ()),
+			AnchorPoint = V2(1, 0),
+			Position = U(1, -8, 0.3, 0),
+			BackgroundTransparency = 1
+		}, gui)
+		local body = mk("Frame", {
+			Size = O(W, H),
+			BackgroundColor3 = BG,
+			BackgroundTransparency = 0.1,
+			BorderSizePixel = 0,
+			Visible = false
+		}, root)
+		rnd(body, 8)
+		local sc = mk("UIScale", {Scale = K}, body)
+		mk("ImageLabel", {
+			Size = O(170, 170),
+			AnchorPoint = V2(0.5, 0.5),
+			Position = O(138 + (W - 146) / 2, h + 8 + (H - h - 14) / 2),
+			BackgroundTransparency = 1,
+			Image = logo or "",
+			ImageTransparency = 0.9
+		}, body)
+		local btn = mk("ImageButton", {
+			Size = O(SZ(), SZ()),
+			BackgroundTransparency = 1,
+			AutoButtonColor = false,
 			BorderSizePixel = 0,
 			Image = logo or "",
 			ZIndex = 3
@@ -677,7 +732,7 @@ LP77t18ARxGfDevvhFsAAAAASUVORK5CYII=
 		lbl(tb, {
 			Position = O(6, 0),
 			Size = U(1, -40, 1, 0),
-			Text = "CULEX AUTOFISH  [v3.0]",
+			Text = "CULEX AUTOFISH  [v3.4]",
 			Font = FB,
 			TextSize = 14,
 			TextColor3 = AC
@@ -893,15 +948,8 @@ LP77t18ARxGfDevvhFsAAAAASUVORK5CYII=
 		local P2 = newPage("Automatically")
 		head(P2, "Auto Fish")
 		sw(P2, "Script ON/OFF (semua fitur)", function() return AF.get().on end, function(v) AF.set(v) end)
-		head(P2, "Kalibrasi")
-		stp(P2, "Lebar zona tap", "TAP_ZONE", 0.1, 0.2, 1, "%.1f")
-stp(P2, "Ukuran menu", "MENU", 0.05, 0.6, 1.4, "%.2f", function() applyScale() end)
 		head(P2, "Sistem")
-		sw(P2, "Sembunyikan kursor Roblox", function() return C.HIDE_CURSOR end, function(v)
-			C.HIDE_CURSOR = v
-			AF.apply()
-		end)
-		
+		stp(P2, "Ukuran menu", "MENU", 0.05, 0.6, 1.4, "%.2f", function() applyScale() end)
 		sw(P2, "Anti-AFK", function() return C.AFK end, function(v) C.AFK = v end)
 		sw(P2, "Auto rejoin", function() return C.REJOIN end, function(v) C.REJOIN = v end)
 		sw(P2, "Label status", function() return C.LABEL end, function(v)
@@ -1465,4 +1513,4 @@ stp(P2, "Ukuran menu", "MENU", 0.05, 0.6, 1.4, "%.2f", function() applyScale() e
 		AF.log("menu siap")
 	end)
 	if not okM then AF.log("MENU ERROR:", errM) end
-end
+	end
