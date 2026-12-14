@@ -1,9 +1,3 @@
---[[ CULEX RHYTHM [v1.1]
-     Base: "Rhythm System Hub" by Stizzyyy (rscripts.net/@Stizzyyy) - free & keyless.
-     Re-skin CULEX: menu Main & Theme dihapus, tema biru gelap, logo CULEX transparan di background.
-     HP: tombol logo bulat = buka/tutup menu (bisa digeser) · PC: RightShift = menu · F6 = pause ]]
-
--- LOGO: sudah ditanam di script. Isi LOGO_ID cuma kalau executor kamu gak punya getcustomasset (pakai Image ID Roblox)
 local LOGO_ID = ""
 
 if game.GameId ~= 10583899353 then return end -- Rhythm System only
@@ -785,7 +779,6 @@ if LOGO == "" then
 	local ex = "?" pcall(function() ex = identifyexecutor() end)
 	notify("Logo gagal dimuat", LOGO_ERR .. " · executor: " .. tostring(ex) .. ". Isi LOGO_ID pakai Image ID Roblox.", RED)
 end
-print("[CULEX] Rhythm System · based on Rhythm System Hub by Stizzyyy")
 
 end
 HubBody()
