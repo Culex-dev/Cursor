@@ -536,7 +536,7 @@ local function loadThumb(lbl)
 	task.spawn(function()
 		local ok, img = pcall(function()
 			return Players:GetUserThumbnailAsync(LP.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
-		end
+		end)
 		if ok and lbl.Parent then lbl.Image = img end
 	end)
 end
