@@ -56,8 +56,20 @@ local OFFC   = Color3.fromRGB(60, 60, 70)
 local FONT   = Enum.Font.GothamMedium
 local FONTB  = Enum.Font.GothamBold
 
+-- Transparansi background menu (0 = pekat, 1 = hilang). Ubah angka di sini kalau mau lebih/kurang transparan.
+local ALPHA = {{BG, 0.35}, {TOP, 0.45}, {CARD, 0.5}, {ROW, 0.55}, {ACTIVE, 0.45}}
+
 local function mk(class, props, parent)
 	local i = Instance.new(class)
+	if class == "UIListLayout" then i.SortOrder = Enum.SortOrder.LayoutOrder end
+	if props.BackgroundColor3 and props.BackgroundTransparency == nil then
+		for _, e in ipairs(ALPHA) do
+			if props.BackgroundColor3 == e[1] then
+				i.BackgroundTransparency = e[2]
+				break
+			end
+		end
+	end
 	for k, v in pairs(props) do i[k] = v end
 	if parent then i.Parent = parent end
 	return i
@@ -561,7 +573,7 @@ makeDraggable(Top, Main)
 
 -- Bulatan logo saat menu diminimize
 local Bubble = mk("ImageButton", {
-	Size = UDim2.fromOffset(46, 46), Position = UDim2.new(0, 10, 0, 70),
+	Size = UDim2.fromOffset(46, 46), Position = UDim2.new(0.5, -23, 0, 6),
 	BackgroundTransparency = logoAsset and 1 or 0, BackgroundColor3 = BG, Image = logoAsset or "",
 	Visible = false, AutoButtonColor = false,
 }, gui)
@@ -658,7 +670,7 @@ local function showTab(name)
 	for n, b in pairs(tabBtns) do
 		local on = (n == name)
 		b.btn.TextColor3 = on and TXT or MUT
-		b.btn.BackgroundTransparency = on and 0 or 1
+		b.btn.BackgroundTransparency = on and 0.35 or 1
 		b.bar.Visible = on
 	end
 end
@@ -737,7 +749,7 @@ local function section(page, title)
 	corner(card, 10)
 	mk("UIStroke", {Color = LINE}, card)
 	mk("UIListLayout", {}, card)
-	local head = mk("TextButton", {Size = UDim2.new(1, 0, 0, 38), BackgroundTransparency = 1, Text = "", AutoButtonColor = false}, card)
+	local head = mk("TextButton", {Size = UDim2.new(1, 0, 0, 38), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, LayoutOrder = 1}, card)
 	local dot = mk("Frame", {Size = UDim2.fromOffset(3, 14), Position = UDim2.fromOffset(12, 12), BackgroundColor3 = ACC, BorderSizePixel = 0}, head)
 	corner(dot, 2)
 	mk("TextLabel", {
@@ -748,7 +760,7 @@ local function section(page, title)
 		Size = UDim2.fromOffset(24, 38), Position = UDim2.new(1, -30, 0, 0), BackgroundTransparency = 1,
 		Text = "▼", TextColor3 = MUT, Font = FONT, TextSize = 10,
 	}, head)
-	local body = mk("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1}, card)
+	local body = mk("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 2}, card)
 	mk("UIListLayout", {Padding = UDim.new(0, 6)}, body)
 	mk("UIPadding", {PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8)}, body)
 	local open = true
@@ -846,6 +858,7 @@ local function dropdown(body, title, desc)
 	local wrap = mk("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1}, body)
 	mk("UIListLayout", {Padding = UDim.new(0, 4)}, wrap)
 	local f = item(wrap, title, desc)
+	f.LayoutOrder = 1
 	local btn = mk("TextButton", {
 		Size = UDim2.fromOffset(112, 28), Position = UDim2.new(1, -124, 0.5, -14), BackgroundColor3 = CARD,
 		Text = "--", TextColor3 = TXT, Font = FONTB, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left,
@@ -861,7 +874,7 @@ local function dropdown(body, title, desc)
 
 	local listF = mk("ScrollingFrame", {
 		Size = UDim2.new(1, 0, 0, 0), BackgroundColor3 = ROW, BorderSizePixel = 0, Visible = false, ScrollBarThickness = 2,
-		ScrollBarImageColor3 = ACC, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollBarImageColor3 = ACC, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, LayoutOrder = 2,
 	}, wrap)
 	corner(listF, 8)
 	mk("UIStroke", {Color = LINE}, listF)
@@ -1158,30 +1171,81 @@ do
 	end)
 
 	local sp = section(pTools, "Spectator")
-	local ddSp = dropdown(sp, "Select Player", "Select player to spectate")
-	local _, stLbl = item(sp, "Status", "Tidak sedang spectate")
+	local specOpen = false
+	local fSp, stLbl = item(sp, "Spectate", "Tidak sedang spectate")
+	fSp.LayoutOrder = 1
 	specLabel = stLbl
-	actionBtn(sp, "Start Spectate", "View the selected player's camera", "Start", function()
-		local p = ddSp.Get()
-		if p then
-			spectate(p)
-			notify("Spectator", "Melihat " .. p.DisplayName)
-		else
-			notify("Spectator", "Pilih pemain dulu")
+	local spBtn = mk("TextButton", {
+		Size = UDim2.fromOffset(86, 28), Position = UDim2.new(1, -98, 0.5, -14), BackgroundColor3 = ACC,
+		Text = "Spectate", TextColor3 = Color3.new(1, 1, 1), Font = FONTB, TextSize = 12,
+	}, fSp)
+	corner(spBtn, 7)
+	local specList = mk("ScrollingFrame", {
+		Size = UDim2.new(1, 0, 0, 0), BackgroundColor3 = ROW, BorderSizePixel = 0, Visible = false, ScrollBarThickness = 2,
+		ScrollBarImageColor3 = ACC, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, LayoutOrder = 2,
+	}, sp)
+	corner(specList, 8)
+	mk("UIStroke", {Color = LINE}, specList)
+	mk("UIListLayout", {Padding = UDim.new(0, 4)}, specList)
+	mk("UIPadding", {PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4)}, specList)
+
+	local function rebuildSpec()
+		for _, c in ipairs(specList:GetChildren()) do
+			if c:IsA("GuiObject") then c:Destroy() end
 		end
+		local ps = {}
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p ~= LP then ps[#ps + 1] = p end
+		end
+		table.sort(ps, function(x, y) return string.lower(x.Name) < string.lower(y.Name) end)
+		if #ps == 0 then
+			mk("TextLabel", {
+				Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1, Text = "Tidak ada pemain lain",
+				TextColor3 = MUT, Font = FONT, TextSize = 12,
+			}, specList)
+		end
+		for _, p in ipairs(ps) do
+			local r = mk("Frame", {Size = UDim2.new(1, 0, 0, 46), BackgroundColor3 = CARD, BorderSizePixel = 0}, specList)
+			corner(r, 8)
+			mk("TextLabel", {
+				Size = UDim2.new(1, -90, 0, 20), Position = UDim2.fromOffset(10, 4), BackgroundTransparency = 1, Text = p.DisplayName,
+				TextColor3 = TXT, Font = FONTB, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+			}, r)
+			mk("TextLabel", {
+				Size = UDim2.new(1, -90, 0, 16), Position = UDim2.fromOffset(10, 24), BackgroundTransparency = 1, Text = "@" .. p.Name,
+				TextColor3 = MUT, Font = FONT, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+			}, r)
+			local on = (specTarget == p)
+			local b = mk("TextButton", {
+				Size = UDim2.fromOffset(66, 28), Position = UDim2.new(1, -74, 0.5, -14),
+				BackgroundColor3 = on and Color3.fromRGB(205, 52, 62) or ACC, Text = on and "STOP" or "VIEW",
+				TextColor3 = Color3.new(1, 1, 1), Font = FONTB, TextSize = 12,
+			}, r)
+			corner(b, 7)
+			b.Activated:Connect(function()
+				if specTarget == p then
+					stopSpectate()
+					notify("Spectator", "Berhenti spectate")
+				else
+					spectate(p)
+					notify("Spectator", "Melihat " .. p.DisplayName)
+				end
+				rebuildSpec()
+			end)
+		end
+		specList.Size = UDim2.new(1, 0, 0, math.clamp(math.max(#ps, 1) * 50 + 8, 40, 214))
+	end
+	spBtn.Activated:Connect(function()
+		specOpen = not specOpen
+		specList.Visible = specOpen
+		spBtn.Text = specOpen and "Hide" or "Spectate"
+		if specOpen then rebuildSpec() end
 	end)
-	actionBtn(sp, "Stop Spectate", "Return the camera to yourself", "Stop", function()
-		stopSpectate()
-		notify("Spectator", "Berhenti spectate")
-	end, true)
-	actionBtn(sp, "Previous Player", "Spectate the previous player in the list", "Prev", function()
-		cycleSpec(-1)
-		if specTarget then ddSp.Set(specTarget) end
-	end)
-	actionBtn(sp, "Next Player", "Spectate the next player in the list", "Next", function()
-		cycleSpec(1)
-		if specTarget then ddSp.Set(specTarget) end
-	end)
+	refreshers[#refreshers + 1] = function()
+		if specOpen then rebuildSpec() end
+	end
 end
 
 -- Visual
