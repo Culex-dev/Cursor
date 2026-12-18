@@ -607,7 +607,7 @@ local function newGroup(title)
 	return g
 end
 
-local function newPage(group, name)
+local function newPage(group, name, single)
 	local b = mk("TextButton", {
 		Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = ACTIVE, BackgroundTransparency = 1, Text = name,
 		TextColor3 = MUT, Font = FONTB, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, AutoButtonColor = false,
@@ -621,9 +621,9 @@ local function newPage(group, name)
 	corner(bar, 2)
 
 	local f = mk("Frame", {Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Visible = false}, Content)
-	local function col(xs, xo)
+	local function col(xs, xo, full)
 		local s = mk("ScrollingFrame", {
-			Size = UDim2.new(0.5, -4, 1, 0), Position = UDim2.new(xs, xo, 0, 0), BackgroundTransparency = 1,
+			Size = full and UDim2.new(1, 0, 1, 0) or UDim2.new(0.5, -4, 1, 0), Position = UDim2.new(xs, xo, 0, 0), BackgroundTransparency = 1,
 			BorderSizePixel = 0, ScrollBarThickness = 2, ScrollBarImageColor3 = ACC, CanvasSize = UDim2.new(),
 			AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		}, f)
@@ -631,7 +631,8 @@ local function newPage(group, name)
 		mk("UIPadding", {PaddingRight = UDim.new(0, 3)}, s)
 		return s
 	end
-	local page = {frame = f, L = col(0, 0), R = col(0.5, 4)}
+	local page = {frame = f, L = col(0, 0, single)}
+	if not single then page.R = col(0.5, 4) end
 	pages[name] = page
 	tabBtns[name] = {btn = b, bar = bar}
 	group.tabs[#group.tabs + 1] = name
@@ -657,6 +658,35 @@ end)
 ----------------------------------------------------------------
 -- Komponen kartu
 ----------------------------------------------------------------
+local ToastHolder = mk("Frame", {
+	Size = UDim2.fromOffset(250, 220), Position = UDim2.new(1, -266, 0, 64), BackgroundTransparency = 1,
+}, gui)
+mk("UIListLayout", {Padding = UDim.new(0, 6)}, ToastHolder)
+local function notify(title, text)
+	local old = {}
+	for _, c in ipairs(ToastHolder:GetChildren()) do
+		if c:IsA("Frame") then old[#old + 1] = c end
+	end
+	if #old >= 3 then old[1]:Destroy() end
+	local t = mk("Frame", {Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = Color3.fromRGB(32, 32, 38), BorderSizePixel = 0}, ToastHolder)
+	corner(t, 10)
+	mk("UIStroke", {Color = LINE}, t)
+	mk("TextLabel", {
+		Size = UDim2.new(1, -40, 0, 20), Position = UDim2.fromOffset(12, 6), BackgroundTransparency = 1, Text = title,
+		TextColor3 = TXT, Font = FONTB, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
+	}, t)
+	mk("TextLabel", {
+		Size = UDim2.new(1, -40, 0, 18), Position = UDim2.fromOffset(12, 26), BackgroundTransparency = 1, Text = text,
+		TextColor3 = MUT, Font = FONT, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
+	}, t)
+	local cb = mk("TextButton", {
+		Size = UDim2.fromOffset(28, 28), Position = UDim2.new(1, -32, 0, 4), BackgroundTransparency = 1,
+		Text = "✕", TextColor3 = MUT, Font = FONTB, TextSize = 12,
+	}, t)
+	cb.Activated:Connect(function() t:Destroy() end)
+	task.delay(2.5, function() if t.Parent then t:Destroy() end end)
+end
+
 local function section(col, title)
 	local card = mk("Frame", {
 		Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = CARD, BorderSizePixel = 0,
@@ -700,7 +730,7 @@ local function rowLabel(parent, text, rightPad)
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, parent)
 end
-local function toggle(body, text, cb)
+local function toggle(body, text, cb, noToast)
 	local f = rowF(body)
 	rowLabel(f, text, 56)
 	local sw = mk("TextButton", {
@@ -718,7 +748,10 @@ local function toggle(body, text, cb)
 		TweenService:Create(knob, TweenInfo.new(0.12), {Position = v and UDim2.fromOffset(22, 2) or UDim2.fromOffset(2, 2)}):Play()
 		if not silent then cb(v) end
 	end
-	sw.Activated:Connect(function() api.Set(not state) end)
+	sw.Activated:Connect(function()
+		api.Set(not state)
+		if not noToast then notify(text, state and "Aktif" or "Nonaktif") end
+	end)
 	return api
 end
 local function numInput(body, text, default, cb)
@@ -747,41 +780,53 @@ local function button(body, text, cb)
 	return b
 end
 
--- Daftar pemain (dipakai Teleport & Spectator)
+-- Jendela melayang (gaya Teleport Menu / Spectator di video)
 local refreshers = {}
-local function playerList(body, actions)
-	local search = mk("TextBox", {
-		Size = UDim2.new(1, 0, 0, 32), BackgroundColor3 = ROW, Text = "", PlaceholderText = "Cari pemain...",
-		PlaceholderColor3 = MUT, TextColor3 = TXT, Font = FONT, TextSize = 13, ClearTextOnFocus = false,
-		TextXAlignment = Enum.TextXAlignment.Left,
-	}, body)
-	corner(search, 8)
-	mk("UIStroke", {Color = LINE}, search)
-	mk("UIPadding", {PaddingLeft = UDim.new(0, 10)}, search)
-	local holder = mk("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1}, body)
-	mk("UIListLayout", {Padding = UDim.new(0, 4)}, holder)
+local FLOAT_BG, FLOAT_LINE = Color3.fromRGB(22, 24, 40), Color3.fromRGB(95, 110, 255)
+local function floatWindow(title, xPos, onClose)
+	local h = math.clamp(math.floor(vp.Y * 0.72), 200, 320)
+	local w = mk("Frame", {
+		Size = UDim2.fromOffset(240, h), Position = UDim2.new(0, xPos, 0.5, -h / 2), BackgroundColor3 = FLOAT_BG,
+		BorderSizePixel = 0, Visible = false, ClipsDescendants = true,
+	}, gui)
+	corner(w, 10)
+	mk("UIStroke", {Color = FLOAT_LINE, Thickness = 1.5}, w)
+	local bar = mk("Frame", {Size = UDim2.new(1, 0, 0, 38), BackgroundColor3 = Color3.fromRGB(30, 33, 58), BorderSizePixel = 0}, w)
+	mk("TextLabel", {
+		Size = UDim2.new(1, -56, 1, 0), Position = UDim2.fromOffset(12, 0), BackgroundTransparency = 1, Text = title,
+		TextColor3 = TXT, Font = FONTB, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left,
+	}, bar)
+	local closeB = mk("TextButton", {
+		Size = UDim2.fromOffset(30, 26), Position = UDim2.new(1, -38, 0, 6), BackgroundColor3 = Color3.fromRGB(205, 52, 62),
+		Text = "X", TextColor3 = Color3.new(1, 1, 1), Font = FONTB, TextSize = 13,
+	}, bar)
+	corner(closeB, 6)
+	makeDraggable(bar, w)
+	local list = mk("ScrollingFrame", {
+		Size = UDim2.new(1, -14, 1, -48), Position = UDim2.fromOffset(7, 44), BackgroundTransparency = 1, BorderSizePixel = 0,
+		ScrollBarThickness = 3, ScrollBarImageColor3 = FLOAT_LINE, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	}, w)
+	mk("UIListLayout", {Padding = UDim.new(0, 6)}, list)
+	mk("UIPadding", {PaddingRight = UDim.new(0, 4)}, list)
+	closeB.Activated:Connect(function()
+		w.Visible = false
+		if onClose then onClose() end
+	end)
+	return w, list
+end
 
+local function buildList(scroll, makeRow)
 	local function refresh()
-		for _, c in ipairs(holder:GetChildren()) do
-			if c:IsA("Frame") then c:Destroy() end
+		for _, c in ipairs(scroll:GetChildren()) do
+			if c:IsA("GuiObject") then c:Destroy() end
 		end
-		local q = string.lower(search.Text)
+		local ps = {}
 		for _, p in ipairs(Players:GetPlayers()) do
-			if p ~= LP and (q == "" or string.find(string.lower(p.Name), q, 1, true) or string.find(string.lower(p.DisplayName), q, 1, true)) then
-				local f = rowF(holder, 36)
-				rowLabel(f, p.DisplayName, #actions * 50 + 4)
-				for idx, a in ipairs(actions) do
-					local b = mk("TextButton", {
-						Size = UDim2.fromOffset(46, 24), Position = UDim2.new(1, -(#actions - idx + 1) * 50 + 2, 0.5, -12),
-						BackgroundColor3 = ACC, Text = a[1], TextColor3 = Color3.new(1, 1, 1), Font = FONTB, TextSize = 12,
-					}, f)
-					corner(b, 6)
-					b.Activated:Connect(function() a[2](p) end)
-				end
-			end
+			if p ~= LP then ps[#ps + 1] = p end
 		end
+		table.sort(ps, function(x, y) return string.lower(x.Name) < string.lower(y.Name) end)
+		for _, p in ipairs(ps) do makeRow(scroll, p) end
 	end
-	search:GetPropertyChangedSignal("Text"):Connect(refresh)
 	refreshers[#refreshers + 1] = refresh
 	refresh()
 end
@@ -799,78 +844,140 @@ end))
 local gInfo = newGroup("Information")
 local gUser = newGroup("User Modification")
 local gMap  = newGroup("Maps Modification")
-local pProfil  = newPage(gInfo, "Profil")
+local pProfil  = newPage(gInfo, "Profil", true)
 local pPlayer  = newPage(gUser, "Player")
 local pFeature = newPage(gUser, "Feature")
 local pTools   = newPage(gUser, "Tools")
 local pVisual  = newPage(gMap, "Visual")
 
--- Profil
+-- Profil (meniru halaman Session User)
 do
-	local function infoRow(body, name)
-		local f = rowF(body, 32)
-		mk("TextLabel", {
-			Size = UDim2.new(0.42, 0, 1, 0), Position = UDim2.fromOffset(10, 0), BackgroundTransparency = 1,
-			Text = name, TextColor3 = MUT, Font = FONT, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left,
-		}, f)
+	local page = pProfil.L
+	local function esc(t) return (tostring(t):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")) end
+	local function rt(a, b) return '<font color="#8c92a0">' .. a .. '</font> <font color="#ffffff"><b>' .. esc(b) .. '</b></font>' end
+	local function card(h)
+		local f = mk("Frame", {Size = UDim2.new(1, 0, 0, h), BackgroundColor3 = CARD, BorderSizePixel = 0, ClipsDescendants = true}, page)
+		corner(f, 10)
+		mk("UIStroke", {Color = LINE}, f)
+		return f
+	end
+	local function lbl(parent, text, x, y, w, h, size, color, font, align)
 		return mk("TextLabel", {
-			Size = UDim2.new(0.58, -14, 1, 0), Position = UDim2.new(0.42, 0, 0, 0), BackgroundTransparency = 1,
-			Text = "-", TextColor3 = TXT, Font = FONTB, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Right,
-			TextTruncate = Enum.TextTruncate.AtEnd,
-		}, f)
+			Size = UDim2.new(0, w, 0, h), Position = UDim2.fromOffset(x, y), BackgroundTransparency = 1, Text = text,
+			TextColor3 = color or TXT, Font = font or FONTB, TextSize = size or 12, RichText = true,
+			TextXAlignment = align or Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
+		}, parent)
+	end
+	local thumb = "rbxthumb://type=%s&id=" .. LP.UserId .. "&w=150&h=150"
+
+	local exec = "Unknown"
+	pcall(function()
+		if identifyexecutor then
+			local n, v = identifyexecutor()
+			exec = v and (tostring(n) .. " " .. tostring(v)) or tostring(n)
+		end
+	end)
+	local device = (UIS.TouchEnabled and not UIS.KeyboardEnabled) and "Mobile" or "PC"
+	local startT = os.time()
+	local function fmtDur(t)
+		return string.format("%dd %dh %dmin %dsec", math.floor(t / 86400), math.floor(t % 86400 / 3600), math.floor(t % 3600 / 60), t % 60)
 	end
 
-	local su = section(pProfil.L, "Session User")
-	local hf = rowF(su, 62)
-	local big = mk("ImageLabel", {
-		Size = UDim2.fromOffset(44, 44), Position = UDim2.fromOffset(9, 9), BackgroundColor3 = CARD, Image = "",
-	}, hf)
-	corner(big, 22)
-	mk("UIStroke", {Color = ACC, Thickness = 2}, big)
-	loadThumb(big)
-	mk("TextLabel", {
-		Size = UDim2.new(1, -66, 0, 22), Position = UDim2.fromOffset(62, 10), BackgroundTransparency = 1,
-		Text = "Welcome, " .. LP.DisplayName, TextColor3 = TXT, Font = FONTB, TextSize = 14,
-		TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
-	}, hf)
-	mk("TextLabel", {
-		Size = UDim2.new(1, -66, 0, 18), Position = UDim2.fromOffset(62, 32), BackgroundTransparency = 1,
-		Text = "@" .. LP.Name, TextColor3 = MUT, Font = FONT, TextSize = 12,
-		TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
-	}, hf)
-	infoRow(su, "User ID").Text = tostring(LP.UserId)
-	infoRow(su, "Umur Akun").Text = LP.AccountAge .. " hari"
-	local exec = "Unknown"
-	pcall(function() if identifyexecutor then exec = tostring((identifyexecutor())) end end)
-	infoRow(su, "Executor").Text = exec
-	infoRow(su, "Device").Text = (UIS.TouchEnabled and not UIS.KeyboardEnabled) and "Mobile" or "PC"
+	-- Kartu 1: sambutan
+	local c1 = card(98)
+	local avP = mk("ImageLabel", {
+		Size = UDim2.fromOffset(64, 64), Position = UDim2.fromOffset(14, 17), BackgroundColor3 = BG,
+		Image = string.format(thumb, "AvatarHeadShot"),
+	}, c1)
+	corner(avP, 32)
+	mk("UIStroke", {Color = ACC, Thickness = 2}, avP)
+	lbl(c1, "Welcome, " .. esc(LP.DisplayName), 92, 10, 260, 22, 16, TXT, FONTB)
+	local vActive = lbl(c1, "", 92, 36, 195, 16, 11)
+	lbl(c1, rt("Executor :", exec), 92, 54, 195, 16, 11)
+	lbl(c1, rt("Device :", device), 92, 72, 195, 16, 11)
+	mk("ImageLabel", {
+		Size = UDim2.fromOffset(70, 84), Position = UDim2.new(1, -84, 0.5, -42), BackgroundTransparency = 1,
+		Image = string.format(thumb, "Avatar"), ScaleType = Enum.ScaleType.Fit, ImageTransparency = 0.1,
+	}, c1)
 
-	local cd = section(pProfil.R, "Condition")
-	local vFps = infoRow(cd, "FPS")
-	local vPing = infoRow(cd, "Ping")
-	local vMem = infoRow(cd, "Memory")
+	-- Kartu 2: kondisi server
+	local c2 = card(138)
+	lbl(c2, "Condition Server", 14, 10, 240, 22, 15, TXT, FONTB)
+	local vCpu = lbl(c2, "", 14, 42, 220, 16, 12)
+	local vGpu = lbl(c2, "", 14, 64, 220, 16, 12)
+	local vPing = lbl(c2, "", 14, 86, 220, 16, 12)
+	local vMem = lbl(c2, "", 14, 108, 220, 16, 12)
+	local vFps = lbl(c2, "0", 0, 48, 0, 44, 36, TXT, FONTB, Enum.TextXAlignment.Center)
+	vFps.Size = UDim2.new(0, 110, 0, 44); vFps.Position = UDim2.new(1, -130, 0, 44)
+	local fpsCap = lbl(c2, "FPS", 0, 0, 110, 18, 13, MUT, FONT, Enum.TextXAlignment.Center)
+	fpsCap.Position = UDim2.new(1, -130, 0, 90)
 
-	local sv = section(pProfil.R, "Server")
-	local vGame = infoRow(sv, "Game")
-	local vPlayers = infoRow(sv, "Players")
-	vGame.Text = tostring(game.Name)
+	-- Kartu 3: game saat ini
+	local c3 = card(84)
+	mk("ImageLabel", {
+		Size = UDim2.new(0.6, 0, 1, 0), Position = UDim2.new(0.4, 0, 0, 0), BackgroundTransparency = 1,
+		Image = "rbxthumb://type=GameIcon&id=" .. game.GameId .. "&w=256&h=256", ScaleType = Enum.ScaleType.Crop,
+		ImageTransparency = 0.45,
+	}, c3)
+	local fade = mk("Frame", {Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = CARD, BorderSizePixel = 0}, c3)
+	mk("UIGradient", {Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.4, 0), NumberSequenceKeypoint.new(1, 1),
+	})}, fade)
+	lbl(c3, "Current Game :", 14, 10, 200, 16, 12, MUT, FONT)
+	local vGame = lbl(c3, tostring(game.Name), 14, 27, 300, 22, 17, TXT, FONTB)
+	local vUsers = lbl(c3, "", 14, 56, 300, 16, 12)
 	task.spawn(function()
 		local ok, info = pcall(function() return MarketplaceService:GetProductInfo(game.PlaceId) end)
-		if ok and info and info.Name and vGame.Parent then vGame.Text = info.Name end
+		if ok and info and info.Name and vGame.Parent then vGame.Text = esc(info.Name) end
 	end)
 
-	local fpsAcc, fpsN, tick = 0, 0, 0
+	-- Kartu 4: update logs
+	local logs = {
+		"[+] Player: WalkSpeed, Infinite Jump & Power Jump",
+		"[+] Feature: Fly, Vehicle Fly, Fling & Noclip",
+		"[+] Tools: Teleport Menu, Spectator & Simpan Posisi",
+		"[+] Visual: ESP, Fullbright, No Fog, Day & Night",
+		"[+] Profil Session User & notifikasi",
+	}
+	local c4 = card(14 + 24 + 10 + 1 + 12 + 22 + 6 + #logs * 22 + 14)
+	lbl(c4, "Update Logs", 14, 12, 240, 22, 15, TXT, FONTB)
+	mk("Frame", {Size = UDim2.new(1, -28, 0, 1), Position = UDim2.fromOffset(14, 46), BackgroundColor3 = LINE, BorderSizePixel = 0}, c4)
+	local dot = mk("Frame", {Size = UDim2.fromOffset(12, 12), Position = UDim2.fromOffset(16, 64), BackgroundColor3 = ACC, BorderSizePixel = 0}, c4)
+	corner(dot, 6)
+	lbl(c4, '<font color="#1e90ff">v1.0.0</font> <font color="#8c92a0"> - 18 Dec 2026</font>', 38, 59, 300, 22, 13, TXT, FONTB)
+	mk("Frame", {
+		Size = UDim2.fromOffset(2, #logs * 22 + 4), Position = UDim2.fromOffset(21, 80), BackgroundColor3 = LINE, BorderSizePixel = 0,
+	}, c4)
+	for i, t in ipairs(logs) do
+		lbl(c4, '<font color="#8c92a0">&gt;</font>  ' .. esc(t), 38, 82 + (i - 1) * 22, 325, 20, 12, TXT, FONTB)
+	end
+
+	-- Update berkala
+	local function perf(name)
+		local ok, v = pcall(function() return Stats.PerformanceStats[name]:GetValue() end)
+		return ok and v or nil
+	end
+	local function getPing()
+		local ok, v = pcall(function() return Stats.Network.ServerStatsItem["Data Ping"]:GetValue() end)
+		if ok and v then return v end
+		local ok2, p = pcall(function() return LP:GetNetworkPing() * 1000 end)
+		return ok2 and p or nil
+	end
+	local fpsAcc, fpsN, tmr = 0, 0, 1
 	track(RS.Heartbeat:Connect(function(dt)
-		fpsAcc = fpsAcc + dt; fpsN = fpsN + 1; tick = tick + dt
-		if tick >= 1 then
-			vFps.Text = tostring(math.floor(fpsN / fpsAcc + 0.5))
-			local okP, ping = pcall(function() return LP:GetNetworkPing() end)
-			if okP then vPing.Text = math.floor(ping * 1000) .. " ms" end
-			local okM, mem = pcall(function() return Stats:GetTotalMemoryUsageMb() end)
-			if okM then vMem.Text = string.format("%.0f MB", mem) end
-			vPlayers.Text = #Players:GetPlayers() .. " / " .. Players.MaxPlayers
-			fpsAcc, fpsN, tick = 0, 0, 0
-		end
+		fpsAcc = fpsAcc + dt; fpsN = fpsN + 1; tmr = tmr + dt
+		if tmr < 1 then return end
+		local avgMs = fpsAcc / fpsN * 1000
+		local cpu, gpu, ping = perf("CPU"), perf("GPU"), getPing()
+		local okM, mem = pcall(function() return Stats:GetTotalMemoryUsageMb() end)
+		vActive.Text = rt("User Active :", "Duration " .. fmtDur(os.time() - startT))
+		vCpu.Text = rt("CPU", string.format("%.2f ms", cpu or avgMs))
+		vGpu.Text = rt("GPU", gpu and string.format("%.2f ms", gpu) or "-")
+		vPing.Text = rt("Ping", ping and string.format("%.0f ms", ping) or "-")
+		vMem.Text = rt("Memory", okM and string.format("%.1f MB", mem) or "-")
+		vFps.Text = tostring(math.floor(fpsN / fpsAcc + 0.5))
+		vUsers.Text = rt("Active Users :", #Players:GetPlayers() .. " / " .. Players.MaxPlayers .. " Players")
+		fpsAcc, fpsN, tmr = 0, 0, 0
 	end))
 end
 
@@ -928,30 +1035,94 @@ do
 	end)
 end
 
--- Tools: Teleport, Saved Position, Spectate
+-- Tools: Teleport Player, Saved Position, Spectator
 do
-	local tp = section(pTools.L, "Teleport")
-	playerList(tp, {{"TP", teleportTo}})
+	local tpToggle, spToggle
+	local tpWin, tpList = floatWindow("Teleport Menu", 12, function()
+		if tpToggle then tpToggle.Set(false, true) end
+	end)
+	local spWin, spList = floatWindow("SPECTATOR", 260, function()
+		if spToggle then spToggle.Set(false, true) end
+	end)
 
-	local sp = section(pTools.L, "Saved Position")
+	buildList(tpList, function(parent, p)
+		local b = mk("TextButton", {
+			Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = Color3.fromRGB(42, 45, 84), Text = p.Name,
+			TextColor3 = TXT, Font = FONTB, TextSize = 13, AutoButtonColor = true,
+		}, parent)
+		corner(b, 6)
+		b.Activated:Connect(function()
+			teleportTo(p)
+			notify("Teleport", "Ke " .. p.Name)
+		end)
+	end)
+
+	local function toggleSpec(p)
+		if specTarget == p then
+			stopSpectate()
+			notify("Spectator", "Berhenti spectate")
+		else
+			spectate(p)
+			notify("Spectator", "Melihat " .. p.DisplayName)
+		end
+		refreshAll()
+	end
+	buildList(spList, function(parent, p)
+		local f = mk("Frame", {Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = Color3.fromRGB(28, 32, 54), BorderSizePixel = 0}, parent)
+		corner(f, 8)
+		mk("UIStroke", {Color = Color3.fromRGB(80, 92, 200)}, f)
+		mk("TextLabel", {
+			Size = UDim2.new(1, -86, 0, 20), Position = UDim2.fromOffset(10, 7), BackgroundTransparency = 1, Text = p.DisplayName,
+			TextColor3 = TXT, Font = FONTB, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
+		}, f)
+		mk("TextLabel", {
+			Size = UDim2.new(1, -86, 0, 16), Position = UDim2.fromOffset(10, 28), BackgroundTransparency = 1, Text = "@" .. p.Name,
+			TextColor3 = MUT, Font = FONT, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
+		}, f)
+		local on = (specTarget == p)
+		local b = mk("TextButton", {
+			Size = UDim2.fromOffset(62, 30), Position = UDim2.new(1, -70, 0.5, -15),
+			BackgroundColor3 = on and Color3.fromRGB(205, 52, 62) or ACC, Text = on and "STOP" or "VIEW",
+			TextColor3 = Color3.new(1, 1, 1), Font = FONTB, TextSize = 12,
+		}, f)
+		corner(b, 6)
+		b.Activated:Connect(function() toggleSpec(p) end)
+	end)
+
+	local tp = section(pTools.L, "Teleport Player")
+	tpToggle = toggle(tp, "Toggle Teleport Menu", function(v)
+		tpWin.Visible = v
+		notify("Teleport Menu", v and "Menu dibuka" or "Menu ditutup")
+	end, true)
+
+	local sv = section(pTools.L, "Saved Position")
 	local savedCF
-	button(sp, "Simpan Posisi", function()
+	button(sv, "Simpan Posisi", function()
 		local r = root()
-		if r then savedCF = r.CFrame end
+		if r then
+			savedCF = r.CFrame
+			notify("Posisi", "Tersimpan")
+		end
 	end)
-	button(sp, "TP ke Posisi Tersimpan", function()
+	button(sv, "TP ke Posisi Tersimpan", function()
 		local r = root()
-		if r and savedCF then r.CFrame = savedCF end
+		if r and savedCF then
+			r.CFrame = savedCF
+			notify("Posisi", "Teleport ke posisi tersimpan")
+		end
 	end)
 
-	local st = section(pTools.R, "Spectate")
-	local lf = rowF(st, 36)
+	local sp = section(pTools.R, "Spectator")
+	spToggle = toggle(sp, "Toggle Spectator Menu", function(v)
+		spWin.Visible = v
+		notify("Spectator", v and "Menu dibuka" or "Menu ditutup")
+	end, true)
+	local lf = rowF(sp, 36)
 	specLabel = rowLabel(lf, "Tidak sedang spectate", 10)
 	specLabel.TextColor3 = MUT
-	button(st, "◀ Sebelumnya", function() cycleSpec(-1) end)
-	button(st, "Selanjutnya ▶", function() cycleSpec(1) end)
-	button(st, "Stop Spectate", stopSpectate)
-	playerList(st, {{"View", spectate}})
+	button(sp, "◀ Sebelumnya", function() cycleSpec(-1) refreshAll() end)
+	button(sp, "Selanjutnya ▶", function() cycleSpec(1) refreshAll() end)
+	button(sp, "Stop Spectate", function() stopSpectate() refreshAll() end)
 end
 
 -- Visual
