@@ -450,7 +450,64 @@ track(RS.Heartbeat:Connect(function()
 end))
 
 ----------------------------------------------------------------
--- UI: jendela utama (gaya Chloe X)
+-- Logo CULEX (di-embed, ditulis ke workspace lalu dimuat)
+----------------------------------------------------------------
+local LOGO_B64 = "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"
+
+local function b64decode(data)
+	local chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+	local map = {}
+	for i = 1, #chars do map[string.sub(chars, i, i)] = i - 1 end
+	local out, buf, bits = {}, 0, 0
+	for i = 1, #data do
+		local v = map[string.sub(data, i, i)]
+		if v then
+			buf = buf * 64 + v
+			bits = bits + 6
+			if bits >= 8 then
+				bits = bits - 8
+				local p = 2 ^ bits
+				out[#out + 1] = string.char(math.floor(buf / p) % 256)
+				buf = buf % p
+			end
+		end
+	end
+	return table.concat(out)
+end
+
+local logoAsset
+pcall(function()
+	local getAsset = getcustomasset or getsynasset
+	if writefile and getAsset then
+		writefile("culex_logo_v2.png", b64decode(LOGO_B64))
+		logoAsset = getAsset("culex_logo_v2.png")
+	end
+end)
+
+local function makeLogo(parent, size, pos)
+	if logoAsset then
+		return mk("ImageLabel", {
+			Size = UDim2.fromOffset(size, size), Position = pos, BackgroundTransparency = 1, Image = logoAsset,
+		}, parent)
+	end
+	local l = mk("TextLabel", {
+		Size = UDim2.fromOffset(size, size), Position = pos, BackgroundColor3 = BG, Text = "C", TextColor3 = ACC,
+		Font = FONTB, TextSize = math.floor(size * 0.65),
+	}, parent)
+	corner(l, size / 2)
+	mk("UIStroke", {Color = ACC, Thickness = 2}, l)
+	return l
+end
+
+local function getPingMs()
+	local ok, v = pcall(function() return Stats.Network.ServerStatsItem["Data Ping"]:GetValue() end)
+	if ok and v then return v end
+	local ok2, p = pcall(function() return LP:GetNetworkPing() * 1000 end)
+	return ok2 and p or nil
+end
+
+----------------------------------------------------------------
+-- UI: jendela utama
 ----------------------------------------------------------------
 local vp = (Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize) or Vector2.new(800, 400)
 local winW = math.clamp(math.floor(vp.X * 0.66), 380, 560)
@@ -465,14 +522,33 @@ mk("UIStroke", {Color = LINE, Thickness = 1}, Main)
 
 local Top = mk("Frame", {Size = UDim2.new(1, 0, 0, 36), BackgroundColor3 = TOP, BorderSizePixel = 0}, Main)
 mk("Frame", {Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = LINE, BorderSizePixel = 0}, Top)
+makeLogo(Top, 26, UDim2.fromOffset(10, 5))
 mk("TextLabel", {
-	Size = UDim2.fromOffset(70, 36), Position = UDim2.fromOffset(14, 0), BackgroundTransparency = 1,
+	Size = UDim2.fromOffset(64, 36), Position = UDim2.fromOffset(42, 0), BackgroundTransparency = 1,
 	Text = "CULEX", TextColor3 = ACC, Font = FONTB, TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left,
 }, Top)
 mk("TextLabel", {
-	Size = UDim2.fromOffset(60, 36), Position = UDim2.fromOffset(84, 2), BackgroundTransparency = 1,
+	Size = UDim2.fromOffset(46, 36), Position = UDim2.fromOffset(106, 2), BackgroundTransparency = 1,
 	Text = "v1.0.0", TextColor3 = MUT, Font = FONTB, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left,
 }, Top)
+local pingPill = mk("TextLabel", {
+	Size = UDim2.fromOffset(88, 20), Position = UDim2.fromOffset(156, 8), BackgroundColor3 = Color3.fromRGB(230, 150, 30),
+	Text = "Ping: --", TextColor3 = Color3.fromRGB(15, 15, 15), Font = FONTB, TextSize = 11,
+}, Top)
+corner(pingPill, 10)
+do
+	local t = 1
+	track(RS.Heartbeat:Connect(function(dt)
+		t = t + dt
+		if t < 1 then return end
+		t = 0
+		local p = getPingMs()
+		if p then
+			pingPill.Text = string.format("Ping: %dms", math.floor(p + 0.5))
+			pingPill.BackgroundColor3 = (p < 120 and Color3.fromRGB(70, 190, 100)) or (p < 200 and Color3.fromRGB(230, 150, 30)) or Color3.fromRGB(220, 65, 65)
+		end
+	end))
+end
 local btnMin = mk("TextButton", {
 	Size = UDim2.fromOffset(32, 32), Position = UDim2.new(1, -74, 0, 2), BackgroundTransparency = 1,
 	Text = "—", TextColor3 = MUT, Font = FONTB, TextSize = 14,
@@ -483,13 +559,19 @@ local btnClose = mk("TextButton", {
 }, Top)
 makeDraggable(Top, Main)
 
--- Bulatan "C" saat menu diminimize
-local Bubble = mk("TextButton", {
-	Size = UDim2.fromOffset(40, 40), Position = UDim2.new(0, 10, 0, 70), BackgroundColor3 = BG,
-	Text = "C", TextColor3 = ACC, Font = FONTB, TextSize = 20, Visible = false, AutoButtonColor = false,
+-- Bulatan logo saat menu diminimize
+local Bubble = mk("ImageButton", {
+	Size = UDim2.fromOffset(46, 46), Position = UDim2.new(0, 10, 0, 70),
+	BackgroundTransparency = logoAsset and 1 or 0, BackgroundColor3 = BG, Image = logoAsset or "",
+	Visible = false, AutoButtonColor = false,
 }, gui)
-corner(Bubble, 20)
-mk("UIStroke", {Color = ACC, Thickness = 2}, Bubble)
+if not logoAsset then
+	corner(Bubble, 23)
+	mk("UIStroke", {Color = ACC, Thickness = 2}, Bubble)
+	mk("TextLabel", {
+		Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = "C", TextColor3 = ACC, Font = FONTB, TextSize = 22,
+	}, Bubble)
+end
 local bubbleDragged = makeDraggable(Bubble, Bubble)
 Bubble.Activated:Connect(function()
 	if bubbleDragged() then return end
@@ -514,40 +596,36 @@ mk("UIStroke", {Color = LINE}, searchBox)
 mk("UIPadding", {PaddingLeft = UDim.new(0, 10)}, searchBox)
 
 local SideScroll = mk("ScrollingFrame", {
-	Size = UDim2.new(1, -2, 1, -96), Position = UDim2.fromOffset(0, 46), BackgroundTransparency = 1, BorderSizePixel = 0,
+	Size = UDim2.new(1, -2, 1, -100), Position = UDim2.fromOffset(0, 46), BackgroundTransparency = 1, BorderSizePixel = 0,
 	ScrollBarThickness = 2, ScrollBarImageColor3 = ACC, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
 }, Side)
-mk("UIListLayout", {Padding = UDim.new(0, 2)}, SideScroll)
-mk("UIPadding", {PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6)}, SideScroll)
+mk("UIListLayout", {Padding = UDim.new(0, 3)}, SideScroll)
+mk("UIPadding", {PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 2)}, SideScroll)
 
--- Profil di bawah sidebar
-local Prof = mk("Frame", {Size = UDim2.new(1, -2, 0, 44), Position = UDim2.new(0, 0, 1, -44), BackgroundColor3 = BG, BorderSizePixel = 0}, Side)
+-- Profil kecil di bawah sidebar (avatar, nama, @username)
+local Prof = mk("Frame", {Size = UDim2.new(1, -2, 0, 50), Position = UDim2.new(0, 0, 1, -50), BackgroundColor3 = BG, BorderSizePixel = 0}, Side)
 mk("Frame", {Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = LINE, BorderSizePixel = 0}, Prof)
 local av = mk("ImageLabel", {
-	Size = UDim2.fromOffset(30, 30), Position = UDim2.fromOffset(8, 8), BackgroundColor3 = CARD, Image = "",
+	Size = UDim2.fromOffset(32, 32), Position = UDim2.fromOffset(8, 9), BackgroundColor3 = CARD,
+	Image = "rbxthumb://type=AvatarHeadShot&id=" .. LP.UserId .. "&w=150&h=150",
 }, Prof)
-corner(av, 15)
+corner(av, 16)
 mk("TextLabel", {
-	Size = UDim2.new(1, -50, 1, 0), Position = UDim2.fromOffset(44, 0), BackgroundTransparency = 1,
-	Text = "Welcome, " .. LP.DisplayName, TextColor3 = TXT, Font = FONT, TextSize = 12,
+	Size = UDim2.new(1, -52, 0, 18), Position = UDim2.fromOffset(46, 8), BackgroundTransparency = 1,
+	Text = LP.DisplayName, TextColor3 = TXT, Font = FONTB, TextSize = 12,
 	TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
 }, Prof)
-local function loadThumb(lbl)
-	task.spawn(function()
-		local ok, img = pcall(function()
-			return Players:GetUserThumbnailAsync(LP.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
-		end)
-		if ok and lbl.Parent then lbl.Image = img end
-	end)
-end
-loadThumb(av)
+mk("TextLabel", {
+	Size = UDim2.new(1, -52, 0, 14), Position = UDim2.fromOffset(46, 26), BackgroundTransparency = 1,
+	Text = "@" .. LP.Name, TextColor3 = MUT, Font = FONT, TextSize = 10,
+	TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
+}, Prof)
 
--- Area konten
 local Content = mk("Frame", {
 	Size = UDim2.new(1 - SIDE_W, -14, 1, -12), Position = UDim2.new(SIDE_W, 8, 0, 6), BackgroundTransparency = 1,
 }, Body)
 
--- Grip untuk resize
+-- Grip resize
 local grip = mk("TextButton", {
 	Size = UDim2.fromOffset(22, 22), Position = UDim2.new(1, -22, 1, -22), BackgroundTransparency = 1,
 	Text = "◢", TextColor3 = MUT, Font = FONT, TextSize = 12, ZIndex = 10,
@@ -571,12 +649,12 @@ do
 end
 
 ----------------------------------------------------------------
--- Tab, grup, dan kolom
+-- Tab (daftar rata, tanpa grup)
 ----------------------------------------------------------------
-local pages, tabBtns, groups = {}, {}, {}
+local pages, tabBtns, tabOrder = {}, {}, {}
 
 local function showTab(name)
-	for n, p in pairs(pages) do p.frame.Visible = (n == name) end
+	for n, p in pairs(pages) do p.Visible = (n == name) end
 	for n, b in pairs(tabBtns) do
 		local on = (n == name)
 		b.btn.TextColor3 = on and TXT or MUT
@@ -585,78 +663,40 @@ local function showTab(name)
 	end
 end
 
-local function newGroup(title)
-	local header = mk("TextButton", {
-		Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1, Text = title, TextColor3 = MUT,
-		Font = FONTB, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, AutoButtonColor = false,
-	}, SideScroll)
-	mk("UIPadding", {PaddingLeft = UDim.new(0, 8)}, header)
-	local chev = mk("TextLabel", {
-		Size = UDim2.fromOffset(20, 30), Position = UDim2.new(1, -22, 0, 0), BackgroundTransparency = 1,
-		Text = "▼", TextColor3 = MUT, Font = FONT, TextSize = 9,
-	}, header)
-	local holder = mk("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1}, SideScroll)
-	mk("UIListLayout", {Padding = UDim.new(0, 2)}, holder)
-	local g = {header = header, holder = holder, tabs = {}, open = true}
-	header.Activated:Connect(function()
-		g.open = not g.open
-		holder.Visible = g.open
-		chev.Text = g.open and "▼" or "▶"
-	end)
-	groups[#groups + 1] = g
-	return g
-end
-
-local function newPage(group, name, single)
+local function newPage(name)
 	local b = mk("TextButton", {
 		Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = ACTIVE, BackgroundTransparency = 1, Text = name,
 		TextColor3 = MUT, Font = FONTB, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, AutoButtonColor = false,
-	}, group.holder)
+	}, SideScroll)
 	corner(b, 7)
-	mk("UIPadding", {PaddingLeft = UDim.new(0, 16)}, b)
+	mk("UIPadding", {PaddingLeft = UDim.new(0, 14)}, b)
 	local bar = mk("Frame", {
 		Size = UDim2.fromOffset(3, 18), Position = UDim2.new(0, -10, 0.5, -9), BackgroundColor3 = ACC,
 		BorderSizePixel = 0, Visible = false,
 	}, b)
 	corner(bar, 2)
-
-	local f = mk("Frame", {Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Visible = false}, Content)
-	local function col(xs, xo, full)
-		local s = mk("ScrollingFrame", {
-			Size = full and UDim2.new(1, 0, 1, 0) or UDim2.new(0.5, -4, 1, 0), Position = UDim2.new(xs, xo, 0, 0), BackgroundTransparency = 1,
-			BorderSizePixel = 0, ScrollBarThickness = 2, ScrollBarImageColor3 = ACC, CanvasSize = UDim2.new(),
-			AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		}, f)
-		mk("UIListLayout", {Padding = UDim.new(0, 8)}, s)
-		mk("UIPadding", {PaddingRight = UDim.new(0, 3)}, s)
-		return s
-	end
-	local page = {frame = f, L = col(0, 0, single)}
-	if not single then page.R = col(0.5, 4) end
-	pages[name] = page
+	local f = mk("ScrollingFrame", {
+		Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 2,
+		ScrollBarImageColor3 = ACC, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = false,
+	}, Content)
+	mk("UIListLayout", {Padding = UDim.new(0, 8)}, f)
+	mk("UIPadding", {PaddingRight = UDim.new(0, 4)}, f)
+	pages[name] = f
 	tabBtns[name] = {btn = b, bar = bar}
-	group.tabs[#group.tabs + 1] = name
+	tabOrder[#tabOrder + 1] = name
 	b.Activated:Connect(function() showTab(name) end)
-	return page
+	return f
 end
 
--- Filter pencarian sidebar
 searchBox:GetPropertyChangedSignal("Text"):Connect(function()
 	local q = string.lower(searchBox.Text)
-	for _, g in ipairs(groups) do
-		local any = false
-		for _, n in ipairs(g.tabs) do
-			local show = (q == "") or (string.find(string.lower(n), q, 1, true) ~= nil)
-			tabBtns[n].btn.Visible = show
-			if show then any = true end
-		end
-		g.header.Visible = any
-		g.holder.Visible = any and (g.open or q ~= "")
+	for _, n in ipairs(tabOrder) do
+		tabBtns[n].btn.Visible = (q == "") or (string.find(string.lower(n), q, 1, true) ~= nil)
 	end
 end)
 
 ----------------------------------------------------------------
--- Komponen kartu
+-- Notifikasi (toast)
 ----------------------------------------------------------------
 local ToastHolder = mk("Frame", {
 	Size = UDim2.fromOffset(250, 220), Position = UDim2.new(1, -266, 0, 64), BackgroundTransparency = 1,
@@ -687,26 +727,29 @@ local function notify(title, text)
 	task.delay(2.5, function() if t.Parent then t:Destroy() end end)
 end
 
-local function section(col, title)
+----------------------------------------------------------------
+-- Komponen (gaya baris: judul + deskripsi + kontrol di kanan)
+----------------------------------------------------------------
+local function section(page, title)
 	local card = mk("Frame", {
 		Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = CARD, BorderSizePixel = 0,
-	}, col)
+	}, page)
 	corner(card, 10)
 	mk("UIStroke", {Color = LINE}, card)
 	mk("UIListLayout", {}, card)
-	local head = mk("TextButton", {
-		Size = UDim2.new(1, 0, 0, 38), BackgroundTransparency = 1, Text = "", AutoButtonColor = false,
-	}, card)
+	local head = mk("TextButton", {Size = UDim2.new(1, 0, 0, 38), BackgroundTransparency = 1, Text = "", AutoButtonColor = false}, card)
+	local dot = mk("Frame", {Size = UDim2.fromOffset(3, 14), Position = UDim2.fromOffset(12, 12), BackgroundColor3 = ACC, BorderSizePixel = 0}, head)
+	corner(dot, 2)
 	mk("TextLabel", {
-		Size = UDim2.new(1, -40, 1, 0), Position = UDim2.fromOffset(12, 0), BackgroundTransparency = 1, Text = title,
-		TextColor3 = ACC, Font = FONTB, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left,
+		Size = UDim2.new(1, -60, 1, 0), Position = UDim2.fromOffset(24, 0), BackgroundTransparency = 1, Text = title,
+		TextColor3 = TXT, Font = FONTB, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left,
 	}, head)
 	local chev = mk("TextLabel", {
 		Size = UDim2.fromOffset(24, 38), Position = UDim2.new(1, -30, 0, 0), BackgroundTransparency = 1,
-		Text = "▼", TextColor3 = TXT, Font = FONT, TextSize = 10,
+		Text = "▼", TextColor3 = MUT, Font = FONT, TextSize = 10,
 	}, head)
 	local body = mk("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1}, card)
-	mk("UIListLayout", {Padding = UDim.new(0, 5)}, body)
+	mk("UIListLayout", {Padding = UDim.new(0, 6)}, body)
 	mk("UIPadding", {PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8)}, body)
 	local open = true
 	head.Activated:Connect(function()
@@ -717,24 +760,31 @@ local function section(col, title)
 	return body
 end
 
-local function rowF(parent, h)
-	local f = mk("Frame", {Size = UDim2.new(1, 0, 0, h or 38), BackgroundColor3 = ROW, BorderSizePixel = 0}, parent)
+-- Baris dasar: judul + deskripsi. Mengembalikan (frame, labelDeskripsi)
+local function item(body, title, desc)
+	local f = mk("Frame", {Size = UDim2.new(1, 0, 0, desc and 54 or 40), BackgroundColor3 = ROW, BorderSizePixel = 0}, body)
 	corner(f, 8)
 	mk("UIStroke", {Color = LINE}, f)
-	return f
-end
-local function rowLabel(parent, text, rightPad)
-	return mk("TextLabel", {
-		Size = UDim2.new(1, -(rightPad or 10) - 10, 1, 0), Position = UDim2.fromOffset(10, 0), BackgroundTransparency = 1,
-		Text = text, TextColor3 = TXT, Font = FONTB, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left,
+	mk("TextLabel", {
+		Size = UDim2.new(1, -124, 0, 18), Position = UDim2.fromOffset(12, desc and 8 or 11), BackgroundTransparency = 1,
+		Text = title, TextColor3 = TXT, Font = FONTB, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
-	}, parent)
+	}, f)
+	local d
+	if desc then
+		d = mk("TextLabel", {
+			Size = UDim2.new(1, -124, 0, 24), Position = UDim2.fromOffset(12, 27), BackgroundTransparency = 1, Text = desc,
+			TextColor3 = MUT, Font = FONT, TextSize = 11, TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+		}, f)
+	end
+	return f, d
 end
-local function toggle(body, text, cb, noToast)
-	local f = rowF(body)
-	rowLabel(f, text, 56)
+
+local function toggle(body, title, desc, cb)
+	local f = item(body, title, desc)
 	local sw = mk("TextButton", {
-		Size = UDim2.fromOffset(40, 20), Position = UDim2.new(1, -50, 0.5, -10), BackgroundColor3 = OFFC,
+		Size = UDim2.fromOffset(40, 20), Position = UDim2.new(1, -52, 0.5, -10), BackgroundColor3 = OFFC,
 		Text = "", AutoButtonColor = false,
 	}, f)
 	corner(sw, 10)
@@ -750,15 +800,15 @@ local function toggle(body, text, cb, noToast)
 	end
 	sw.Activated:Connect(function()
 		api.Set(not state)
-		if not noToast then notify(text, state and "Aktif" or "Nonaktif") end
+		notify(title, state and "Aktif" or "Nonaktif")
 	end)
 	return api
 end
-local function numInput(body, text, default, cb)
-	local f = rowF(body)
-	rowLabel(f, text, 80)
+
+local function numInput(body, title, desc, default, cb)
+	local f = item(body, title, desc)
 	local tb = mk("TextBox", {
-		Size = UDim2.fromOffset(66, 24), Position = UDim2.new(1, -76, 0.5, -12), BackgroundColor3 = CARD,
+		Size = UDim2.fromOffset(74, 28), Position = UDim2.new(1, -86, 0.5, -14), BackgroundColor3 = CARD,
 		Text = tostring(default), TextColor3 = ACC, Font = FONTB, TextSize = 13, ClearTextOnFocus = false,
 	}, f)
 	corner(tb, 6)
@@ -769,67 +819,20 @@ local function numInput(body, text, default, cb)
 	end)
 	return tb
 end
-local function button(body, text, cb)
+
+local function actionBtn(body, title, desc, text, cb, danger)
+	local f = item(body, title, desc)
 	local b = mk("TextButton", {
-		Size = UDim2.new(1, 0, 0, 36), BackgroundColor3 = ROW, Text = text, TextColor3 = TXT,
-		Font = FONTB, TextSize = 13, AutoButtonColor = true,
-	}, body)
-	corner(b, 8)
-	mk("UIStroke", {Color = LINE}, b)
+		Size = UDim2.fromOffset(86, 28), Position = UDim2.new(1, -98, 0.5, -14),
+		BackgroundColor3 = danger and Color3.fromRGB(205, 52, 62) or ACC, Text = text, TextColor3 = Color3.new(1, 1, 1),
+		Font = FONTB, TextSize = 12,
+	}, f)
+	corner(b, 7)
 	b.Activated:Connect(cb)
 	return b
 end
 
--- Jendela melayang (gaya Teleport Menu / Spectator di video)
 local refreshers = {}
-local FLOAT_BG, FLOAT_LINE = Color3.fromRGB(22, 24, 40), Color3.fromRGB(95, 110, 255)
-local function floatWindow(title, xPos, onClose)
-	local h = math.clamp(math.floor(vp.Y * 0.72), 200, 320)
-	local w = mk("Frame", {
-		Size = UDim2.fromOffset(240, h), Position = UDim2.new(0, xPos, 0.5, -h / 2), BackgroundColor3 = FLOAT_BG,
-		BorderSizePixel = 0, Visible = false, ClipsDescendants = true,
-	}, gui)
-	corner(w, 10)
-	mk("UIStroke", {Color = FLOAT_LINE, Thickness = 1.5}, w)
-	local bar = mk("Frame", {Size = UDim2.new(1, 0, 0, 38), BackgroundColor3 = Color3.fromRGB(30, 33, 58), BorderSizePixel = 0}, w)
-	mk("TextLabel", {
-		Size = UDim2.new(1, -56, 1, 0), Position = UDim2.fromOffset(12, 0), BackgroundTransparency = 1, Text = title,
-		TextColor3 = TXT, Font = FONTB, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left,
-	}, bar)
-	local closeB = mk("TextButton", {
-		Size = UDim2.fromOffset(30, 26), Position = UDim2.new(1, -38, 0, 6), BackgroundColor3 = Color3.fromRGB(205, 52, 62),
-		Text = "X", TextColor3 = Color3.new(1, 1, 1), Font = FONTB, TextSize = 13,
-	}, bar)
-	corner(closeB, 6)
-	makeDraggable(bar, w)
-	local list = mk("ScrollingFrame", {
-		Size = UDim2.new(1, -14, 1, -48), Position = UDim2.fromOffset(7, 44), BackgroundTransparency = 1, BorderSizePixel = 0,
-		ScrollBarThickness = 3, ScrollBarImageColor3 = FLOAT_LINE, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
-	}, w)
-	mk("UIListLayout", {Padding = UDim.new(0, 6)}, list)
-	mk("UIPadding", {PaddingRight = UDim.new(0, 4)}, list)
-	closeB.Activated:Connect(function()
-		w.Visible = false
-		if onClose then onClose() end
-	end)
-	return w, list
-end
-
-local function buildList(scroll, makeRow)
-	local function refresh()
-		for _, c in ipairs(scroll:GetChildren()) do
-			if c:IsA("GuiObject") then c:Destroy() end
-		end
-		local ps = {}
-		for _, p in ipairs(Players:GetPlayers()) do
-			if p ~= LP then ps[#ps + 1] = p end
-		end
-		table.sort(ps, function(x, y) return string.lower(x.Name) < string.lower(y.Name) end)
-		for _, p in ipairs(ps) do makeRow(scroll, p) end
-	end
-	refreshers[#refreshers + 1] = refresh
-	refresh()
-end
 local function refreshAll() for _, r in ipairs(refreshers) do r() end end
 track(Players.PlayerAdded:Connect(function() task.wait(0.5) refreshAll() end))
 track(Players.PlayerRemoving:Connect(function(p)
@@ -838,21 +841,98 @@ track(Players.PlayerRemoving:Connect(function(p)
 	task.defer(refreshAll)
 end))
 
+-- Dropdown pilih pemain (daftar terbuka di bawah baris)
+local function dropdown(body, title, desc)
+	local wrap = mk("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1}, body)
+	mk("UIListLayout", {Padding = UDim.new(0, 4)}, wrap)
+	local f = item(wrap, title, desc)
+	local btn = mk("TextButton", {
+		Size = UDim2.fromOffset(112, 28), Position = UDim2.new(1, -124, 0.5, -14), BackgroundColor3 = CARD,
+		Text = "--", TextColor3 = TXT, Font = FONTB, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd, AutoButtonColor = false,
+	}, f)
+	corner(btn, 7)
+	mk("UIStroke", {Color = LINE}, btn)
+	mk("UIPadding", {PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 20)}, btn)
+	mk("TextLabel", {
+		Size = UDim2.fromOffset(18, 28), Position = UDim2.new(1, -18, 0, 0), BackgroundTransparency = 1,
+		Text = "▼", TextColor3 = MUT, Font = FONT, TextSize = 9,
+	}, btn)
+
+	local listF = mk("ScrollingFrame", {
+		Size = UDim2.new(1, 0, 0, 0), BackgroundColor3 = ROW, BorderSizePixel = 0, Visible = false, ScrollBarThickness = 2,
+		ScrollBarImageColor3 = ACC, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	}, wrap)
+	corner(listF, 8)
+	mk("UIStroke", {Color = LINE}, listF)
+	mk("UIListLayout", {Padding = UDim.new(0, 2)}, listF)
+	mk("UIPadding", {PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4)}, listF)
+
+	local api = {}
+	local selected
+	local open = false
+	local function setSel(p)
+		selected = p
+		btn.Text = p and p.DisplayName or "--"
+	end
+	local function rebuild()
+		for _, c in ipairs(listF:GetChildren()) do
+			if c:IsA("GuiObject") then c:Destroy() end
+		end
+		local ps = {}
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p ~= LP then ps[#ps + 1] = p end
+		end
+		table.sort(ps, function(a, b) return string.lower(a.Name) < string.lower(b.Name) end)
+		if #ps == 0 then
+			mk("TextLabel", {
+				Size = UDim2.new(1, 0, 0, 28), BackgroundTransparency = 1, Text = "Tidak ada pemain lain",
+				TextColor3 = MUT, Font = FONT, TextSize = 12,
+			}, listF)
+		end
+		for _, p in ipairs(ps) do
+			local o = mk("TextButton", {
+				Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = (p == selected) and ACTIVE or CARD,
+				Text = p.DisplayName .. "  (@" .. p.Name .. ")", TextColor3 = (p == selected) and ACC or TXT,
+				Font = FONTB, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
+				AutoButtonColor = true,
+			}, listF)
+			corner(o, 6)
+			mk("UIPadding", {PaddingLeft = UDim.new(0, 8)}, o)
+			o.Activated:Connect(function()
+				setSel(p)
+				open = false
+				listF.Visible = false
+			end)
+		end
+		listF.Size = UDim2.new(1, 0, 0, math.clamp(math.max(#ps, 1) * 32 + 8, 40, 148))
+	end
+	btn.Activated:Connect(function()
+		open = not open
+		if open then rebuild() end
+		listF.Visible = open
+	end)
+	function api.Get() return selected end
+	function api.Set(p) setSel(p) end
+	refreshers[#refreshers + 1] = function()
+		if selected and not selected.Parent then setSel(nil) end
+		if open then rebuild() end
+	end
+	return api
+end
+
 ----------------------------------------------------------------
--- Isi halaman
+-- Halaman
 ----------------------------------------------------------------
-local gInfo = newGroup("Information")
-local gUser = newGroup("User Modification")
-local gMap  = newGroup("Maps Modification")
-local pProfil  = newPage(gInfo, "Profil", true)
-local pPlayer  = newPage(gUser, "Player")
-local pFeature = newPage(gUser, "Feature")
-local pTools   = newPage(gUser, "Tools")
-local pVisual  = newPage(gMap, "Visual")
+local pProfil  = newPage("Profil")
+local pPlayer  = newPage("Player")
+local pFeature = newPage("Feature")
+local pTools   = newPage("Tools")
+local pVisual  = newPage("Visual")
 
 -- Profil (meniru halaman Session User)
 do
-	local page = pProfil.L
+	local page = pProfil
 	local function esc(t) return (tostring(t):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")) end
 	local function rt(a, b) return '<font color="#8c92a0">' .. a .. '</font> <font color="#ffffff"><b>' .. esc(b) .. '</b></font>' end
 	local function card(h)
@@ -981,19 +1061,20 @@ do
 	end))
 end
 
--- Player: WalkSpeed, Infinite Jump, Power Jump
+
+-- Player
 do
-	local ws = section(pPlayer.L, "Walk Speed")
-	toggle(ws, "WalkSpeed", function(v)
+	local ws = section(pPlayer, "Walk Speed")
+	toggle(ws, "WalkSpeed", "Enable custom walking speed", function(v)
 		wsOn = v
 		local h = hum()
 		if v then wsOrig = (h and h.WalkSpeed) or 16 elseif h then h.WalkSpeed = wsOrig end
 	end)
-	numInput(ws, "Speed", wsValue, function(n) wsValue = math.clamp(n, 0, 500) end)
+	numInput(ws, "Speed", "Walk speed value (0 - 500)", wsValue, function(n) wsValue = math.clamp(n, 0, 500) end)
 
-	local jp = section(pPlayer.R, "Jump")
-	toggle(jp, "Infinite Jump", function(v) ijOn = v end)
-	toggle(jp, "Power Jump", function(v)
+	local jp = section(pPlayer, "Jump Settings")
+	toggle(jp, "Infinite Jump", "Jump again while in the air", function(v) ijOn = v end)
+	toggle(jp, "Power Jump", "Enable custom jump power", function(v)
 		pjOn = v
 		local h = hum()
 		if v then
@@ -1003,147 +1084,125 @@ do
 			h.JumpPower = pjOrig
 		end
 	end)
-	numInput(jp, "Power Jump", pjValue, function(n) pjValue = math.clamp(n, 0, 1000) end)
+	numInput(jp, "Jump Power", "Jump power value (0 - 1000)", pjValue, function(n) pjValue = math.clamp(n, 0, 1000) end)
 end
 
--- Feature: Fly, Vehicle Fly, Fling, Noclip
+-- Feature
 do
-	local fl = section(pFeature.L, "Fly")
-	toggle(fl, "Fly", function(v)
+	local fl = section(pFeature, "Fly")
+	toggle(fl, "Fly", "Fly freely, use the arrow buttons for up / down", function(v)
 		flyOn = v
 		updatePad()
 		if v then startFly() else stopFly() end
 	end)
-	numInput(fl, "Speed Fly", flySpeed, function(n) flySpeed = math.clamp(n, 1, 500) end)
+	numInput(fl, "Fly Speed", "Flying speed (1 - 500)", flySpeed, function(n) flySpeed = math.clamp(n, 1, 500) end)
 
-	local vf = section(pFeature.L, "Vehicle Fly")
-	toggle(vf, "Vehicle Fly", function(v)
+	local vf = section(pFeature, "Vehicle Fly")
+	toggle(vf, "Vehicle Fly", "Fly the vehicle you are sitting in", function(v)
 		vfOn = v
 		updatePad()
 		if not v then stopVF() end
 	end)
-	numInput(vf, "Speed Vehicle", vfSpeed, function(n) vfSpeed = math.clamp(n, 1, 500) end)
+	numInput(vf, "Vehicle Speed", "Vehicle flying speed (1 - 500)", vfSpeed, function(n) vfSpeed = math.clamp(n, 1, 500) end)
 
-	local fg = section(pFeature.R, "Fling")
-	toggle(fg, "Fling", function(v)
-		if v then startFling() else stopFling() end
-	end)
-
-	local nc = section(pFeature.R, "Noclip")
-	toggle(nc, "Noclip", function(v)
+	local mv = section(pFeature, "Movement Hacks")
+	toggle(mv, "Noclip", "Pass through walls and other solid objects", function(v)
 		if v then npOn = true else stopNoclip() end
+	end)
+	toggle(mv, "Fling", "Spin to fling players you touch (turn off when done)", function(v)
+		if v then startFling() else stopFling() end
 	end)
 end
 
--- Tools: Teleport Player, Saved Position, Spectator
+-- Tools
 do
-	local tpToggle, spToggle
-	local tpWin, tpList = floatWindow("Teleport Menu", 12, function()
-		if tpToggle then tpToggle.Set(false, true) end
-	end)
-	local spWin, spList = floatWindow("SPECTATOR", 260, function()
-		if spToggle then spToggle.Set(false, true) end
-	end)
-
-	buildList(tpList, function(parent, p)
-		local b = mk("TextButton", {
-			Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = Color3.fromRGB(42, 45, 84), Text = p.Name,
-			TextColor3 = TXT, Font = FONTB, TextSize = 13, AutoButtonColor = true,
-		}, parent)
-		corner(b, 6)
-		b.Activated:Connect(function()
-			teleportTo(p)
-			notify("Teleport", "Ke " .. p.Name)
-		end)
-	end)
-
-	local function toggleSpec(p)
-		if specTarget == p then
-			stopSpectate()
-			notify("Spectator", "Berhenti spectate")
-		else
-			spectate(p)
-			notify("Spectator", "Melihat " .. p.DisplayName)
-		end
-		refreshAll()
+	local tpc = section(pTools, "Player Teleport")
+	local _, onlineLbl = item(tpc, "Players Online", "Total: " .. #Players:GetPlayers() .. " players")
+	refreshers[#refreshers + 1] = function()
+		onlineLbl.Text = "Total: " .. #Players:GetPlayers() .. " players"
 	end
-	buildList(spList, function(parent, p)
-		local f = mk("Frame", {Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = Color3.fromRGB(28, 32, 54), BorderSizePixel = 0}, parent)
-		corner(f, 8)
-		mk("UIStroke", {Color = Color3.fromRGB(80, 92, 200)}, f)
-		mk("TextLabel", {
-			Size = UDim2.new(1, -86, 0, 20), Position = UDim2.fromOffset(10, 7), BackgroundTransparency = 1, Text = p.DisplayName,
-			TextColor3 = TXT, Font = FONTB, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
-		}, f)
-		mk("TextLabel", {
-			Size = UDim2.new(1, -86, 0, 16), Position = UDim2.fromOffset(10, 28), BackgroundTransparency = 1, Text = "@" .. p.Name,
-			TextColor3 = MUT, Font = FONT, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
-		}, f)
-		local on = (specTarget == p)
-		local b = mk("TextButton", {
-			Size = UDim2.fromOffset(62, 30), Position = UDim2.new(1, -70, 0.5, -15),
-			BackgroundColor3 = on and Color3.fromRGB(205, 52, 62) or ACC, Text = on and "STOP" or "VIEW",
-			TextColor3 = Color3.new(1, 1, 1), Font = FONTB, TextSize = 12,
-		}, f)
-		corner(b, 6)
-		b.Activated:Connect(function() toggleSpec(p) end)
+	local ddTp = dropdown(tpc, "Select Player", "Select player to teleport to")
+
+	local act = section(pTools, "Actions")
+	actionBtn(act, "Teleport to Player", "Teleport to selected player's location", "Teleport", function()
+		local p = ddTp.Get()
+		if p then
+			teleportTo(p)
+			notify("Teleport", "Ke " .. p.DisplayName)
+		else
+			notify("Teleport", "Pilih pemain dulu")
+		end
+	end)
+	actionBtn(act, "Refresh Player List", "Update list of online players", "Refresh", function()
+		refreshAll()
+		notify("Player List", "Daftar diperbarui")
 	end)
 
-	local tp = section(pTools.L, "Teleport Player")
-	tpToggle = toggle(tp, "Toggle Teleport Menu", function(v)
-		tpWin.Visible = v
-		notify("Teleport Menu", v and "Menu dibuka" or "Menu ditutup")
-	end, true)
-
-	local sv = section(pTools.L, "Saved Position")
+	local sv = section(pTools, "Saved Position")
 	local savedCF
-	button(sv, "Simpan Posisi", function()
+	actionBtn(sv, "Save Position", "Save current position for later teleport back", "Save", function()
 		local r = root()
 		if r then
 			savedCF = r.CFrame
 			notify("Posisi", "Tersimpan")
 		end
 	end)
-	button(sv, "TP ke Posisi Tersimpan", function()
+	actionBtn(sv, "Teleport to Saved Position", "Teleport to previously saved position", "Teleport", function()
 		local r = root()
 		if r and savedCF then
 			r.CFrame = savedCF
 			notify("Posisi", "Teleport ke posisi tersimpan")
+		else
+			notify("Posisi", "Belum ada posisi tersimpan")
 		end
 	end)
 
-	local sp = section(pTools.R, "Spectator")
-	spToggle = toggle(sp, "Toggle Spectator Menu", function(v)
-		spWin.Visible = v
-		notify("Spectator", v and "Menu dibuka" or "Menu ditutup")
+	local sp = section(pTools, "Spectator")
+	local ddSp = dropdown(sp, "Select Player", "Select player to spectate")
+	local _, stLbl = item(sp, "Status", "Tidak sedang spectate")
+	specLabel = stLbl
+	actionBtn(sp, "Start Spectate", "View the selected player's camera", "Start", function()
+		local p = ddSp.Get()
+		if p then
+			spectate(p)
+			notify("Spectator", "Melihat " .. p.DisplayName)
+		else
+			notify("Spectator", "Pilih pemain dulu")
+		end
+	end)
+	actionBtn(sp, "Stop Spectate", "Return the camera to yourself", "Stop", function()
+		stopSpectate()
+		notify("Spectator", "Berhenti spectate")
 	end, true)
-	local lf = rowF(sp, 36)
-	specLabel = rowLabel(lf, "Tidak sedang spectate", 10)
-	specLabel.TextColor3 = MUT
-	button(sp, "◀ Sebelumnya", function() cycleSpec(-1) refreshAll() end)
-	button(sp, "Selanjutnya ▶", function() cycleSpec(1) refreshAll() end)
-	button(sp, "Stop Spectate", function() stopSpectate() refreshAll() end)
+	actionBtn(sp, "Previous Player", "Spectate the previous player in the list", "Prev", function()
+		cycleSpec(-1)
+		if specTarget then ddSp.Set(specTarget) end
+	end)
+	actionBtn(sp, "Next Player", "Spectate the next player in the list", "Next", function()
+		cycleSpec(1)
+		if specTarget then ddSp.Set(specTarget) end
+	end)
 end
 
 -- Visual
 do
-	local es = section(pVisual.L, "ESP")
-	toggle(es, "ESP Player", function(v)
+	local es = section(pVisual, "ESP")
+	toggle(es, "Player ESP", "Highlight players with name and distance", function(v)
 		espOn = v
 		if not v then clearAllEsp() end
 	end)
 
-	local lt = section(pVisual.R, "Lighting")
-	toggle(lt, "Fullbright", function(v)
+	local lt = section(pVisual, "Lighting")
+	toggle(lt, "Fullbright", "Remove darkness and shadows", function(v)
 		if v then saveFB() else restoreFB() end
 		fbOn = v
 	end)
-	toggle(lt, "No Fog", function(v)
+	toggle(lt, "No Fog", "Remove fog from the map", function(v)
 		if v then saveNF() else restoreNF() end
 		nfOn = v
 	end)
-	button(lt, "Day", function() Lighting.ClockTime = 14 end)
-	button(lt, "Night", function() Lighting.ClockTime = 0 end)
+	actionBtn(lt, "Day", "Set the time to day", "Day", function() Lighting.ClockTime = 14 end)
+	actionBtn(lt, "Night", "Set the time to night", "Night", function() Lighting.ClockTime = 0 end)
 end
 
 ----------------------------------------------------------------
