@@ -144,27 +144,7 @@ end))
 local flySpeed, flyUp, flyDown = 60, false, false
 local flyBV, flyBG, flyConn
 
-local FlyPad = mk("Frame", {
-	Size = UDim2.fromOffset(52, 110), Position = UDim2.new(1, -66, 0.5, -55), BackgroundTransparency = 1, Visible = false,
-}, gui)
-local function padBtn(text, y, onDown)
-	local b = mk("TextButton", {
-		Size = UDim2.fromOffset(52, 52), Position = UDim2.fromOffset(0, y), BackgroundColor3 = BG,
-		BackgroundTransparency = 0.25, Text = text, TextColor3 = ACC, Font = FONTB, TextSize = 20, AutoButtonColor = false,
-	}, FlyPad)
-	corner(b, 26)
-	mk("UIStroke", {Color = ACC, Transparency = 0.4}, b)
-	b.InputBegan:Connect(function(i)
-		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then onDown(true) end
-	end)
-	b.InputEnded:Connect(function(i)
-		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then onDown(false) end
-	end)
-end
-padBtn("▲", 0, function(v) flyUp = v end)
-padBtn("▼", 58, function(v) flyDown = v end)
 local flyOn, vfOn = false, false
-local function updatePad() FlyPad.Visible = (flyOn or vfOn) end
 
 local function stopFly()
 	if flyConn then flyConn:Disconnect() flyConn = nil end
@@ -367,9 +347,11 @@ local function teleportTo(p)
 end
 
 ----------------------------------------------------------------
--- FITUR: ESP
+-- FITUR: ESP (semua pemain / khusus target)
 ----------------------------------------------------------------
 local espOn, espObjs = false, {}
+local espTargets = {}
+local TARGET_COLOR = Color3.fromRGB(255, 70, 70)
 local function clearEsp(p)
 	local o = espObjs[p]
 	if o then
@@ -400,20 +382,30 @@ local function clearAllEsp() for p in pairs(espObjs) do clearEsp(p) end end
 
 local espTick = 0
 track(RS.Heartbeat:Connect(function(dt)
-	if not espOn then return end
 	espTick = espTick + dt
 	if espTick < 0.3 then return end
 	espTick = 0
+	local anyTarget = next(espTargets) ~= nil
+	if not espOn and not anyTarget then
+		if next(espObjs) then clearAllEsp() end
+		return
+	end
 	local myRoot = root()
 	for _, p in ipairs(Players:GetPlayers()) do
 		if p ~= LP then
-			local o = espObjs[p]
-			if (not o) or o.char ~= p.Character then makeEsp(p) o = espObjs[p] end
-			if o and myRoot then
-				local tr = root(p.Character)
-				if tr then
-					o.t.Text = p.DisplayName .. " [" .. math.floor((myRoot.Position - tr.Position).Magnitude) .. "m]"
+			local isT = espTargets[p] == true
+			if espOn or isT then
+				local o = espObjs[p]
+				if (not o) or o.char ~= p.Character then makeEsp(p) o = espObjs[p] end
+				if o then
+					o.hl.FillColor = isT and TARGET_COLOR or ACC
+					local tr = root(p.Character)
+					if myRoot and tr then
+						o.t.Text = p.DisplayName .. " [" .. math.floor((myRoot.Position - tr.Position).Magnitude) .. "m]"
+					end
 				end
+			else
+				clearEsp(p)
 			end
 		end
 	end
@@ -849,6 +841,7 @@ local function refreshAll() for _, r in ipairs(refreshers) do r() end end
 track(Players.PlayerAdded:Connect(function() task.wait(0.5) refreshAll() end))
 track(Players.PlayerRemoving:Connect(function(p)
 	clearEsp(p)
+	espTargets[p] = nil
 	if specTarget == p then stopSpectate() end
 	task.defer(refreshAll)
 end))
@@ -931,6 +924,133 @@ local function dropdown(body, title, desc)
 		if selected and not selected.Parent then setSel(nil) end
 		if open then rebuild() end
 	end
+	return api
+end
+
+----------------------------------------------------------------
+-- Panel pilih pemain di sisi kanan layar (dipakai Teleport, Spectator, Target ESP)
+----------------------------------------------------------------
+local panelToggles = {}
+local P_GRAY, P_GREEN = Color3.fromRGB(48, 48, 56), Color3.fromRGB(60, 160, 70)
+
+local function playerPanel(body, cfg)
+	local pw = math.clamp(math.floor(vp.X * 0.30), 210, 270)
+	local ph = math.clamp(math.floor(vp.Y * 0.72), 200, 300)
+	local panel = mk("Frame", {
+		Size = UDim2.fromOffset(pw, ph), Position = UDim2.new(1, -pw - 8, 0, 56), BackgroundColor3 = BG,
+		BorderSizePixel = 0, Visible = false, ClipsDescendants = true,
+	}, gui)
+	corner(panel, 10)
+	mk("UIStroke", {Color = ACC, Thickness = 1.5}, panel)
+	local bar = mk("Frame", {Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = TOP, BorderSizePixel = 0}, panel)
+	mk("TextLabel", {
+		Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = cfg.title, TextColor3 = TXT,
+		Font = FONTB, TextSize = 14,
+	}, bar)
+	local closeB = mk("TextButton", {
+		Size = UDim2.fromOffset(28, 28), Position = UDim2.new(1, -32, 0, 3), BackgroundTransparency = 1,
+		Text = "✕", TextColor3 = MUT, Font = FONTB, TextSize = 13,
+	}, bar)
+	makeDraggable(bar, panel)
+	local status = mk("TextLabel", {
+		Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(0, 36), BackgroundTransparency = 1,
+		Text = "", TextColor3 = Color3.fromRGB(255, 170, 60), Font = FONT, TextSize = 12,
+	}, panel)
+	local list = mk("ScrollingFrame", {
+		Size = UDim2.new(1, -12, 1, -64), Position = UDim2.fromOffset(6, 60), BackgroundTransparency = 1, BorderSizePixel = 0,
+		ScrollBarThickness = 3, ScrollBarImageColor3 = ACC, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	}, panel)
+	mk("UIListLayout", {Padding = UDim.new(0, 5)}, list)
+	mk("UIPadding", {PaddingRight = UDim.new(0, 4)}, list)
+
+	local topBtn
+	local entries = {}
+	local function dist(p)
+		local r, tr = root(), root(p.Character)
+		if r and tr then return math.floor((r.Position - tr.Position).Magnitude) end
+	end
+	local function restyle()
+		if topBtn then
+			topBtn.BackgroundColor3 = (cfg.topActive and cfg.topActive()) and P_GREEN or P_GRAY
+		end
+		for p, btn in pairs(entries) do
+			local d = dist(p)
+			local base = p.Name .. (d and (" (" .. d .. "m)") or "")
+			if cfg.isActive and cfg.isActive(p) then
+				btn.Text = (cfg.prefix or "") .. base
+				btn.BackgroundColor3 = cfg.activeColor or Color3.fromRGB(205, 52, 62)
+			else
+				btn.Text = base
+				btn.BackgroundColor3 = P_GRAY
+			end
+		end
+		status.Text = cfg.status and cfg.status() or ""
+	end
+	local function newRow(text, order)
+		local btn = mk("TextButton", {
+			Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = P_GRAY, Text = text, TextColor3 = TXT, Font = FONT,
+			TextSize = 12, AutoButtonColor = true, LayoutOrder = order, TextTruncate = Enum.TextTruncate.AtEnd,
+		}, list)
+		corner(btn, 6)
+		return btn
+	end
+	local function rebuild()
+		for _, c in ipairs(list:GetChildren()) do
+			if c:IsA("GuiObject") then c:Destroy() end
+		end
+		entries = {}
+		topBtn = nil
+		if cfg.topText then
+			topBtn = newRow(cfg.topText, 0)
+			topBtn.Activated:Connect(function()
+				cfg.onTop()
+				restyle()
+			end)
+		end
+		local order = 1
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p ~= LP then
+				local btn = newRow(p.Name, order)
+				order = order + 1
+				entries[p] = btn
+				btn.Activated:Connect(function()
+					cfg.onPick(p)
+					restyle()
+				end)
+			end
+		end
+		restyle()
+	end
+	refreshers[#refreshers + 1] = function()
+		if panel.Visible then rebuild() end
+	end
+	do
+		local acc = 0
+		track(RS.Heartbeat:Connect(function(dt)
+			if not panel.Visible then return end
+			acc = acc + dt
+			if acc >= 0.5 then
+				acc = 0
+				restyle()
+			end
+		end))
+	end
+
+	local api
+	api = toggle(body, cfg.toggleTitle, cfg.toggleDesc, function(v)
+		if v then
+			for _, o in ipairs(panelToggles) do
+				if o.api ~= api and o.frame.Visible then o.api.Set(false) end
+			end
+			panel.Visible = true
+			rebuild()
+		else
+			panel.Visible = false
+			if cfg.onClose then cfg.onClose() end
+		end
+	end)
+	panelToggles[#panelToggles + 1] = {api = api, frame = panel}
+	closeB.Activated:Connect(function() api.Set(false) end)
 	return api
 end
 
@@ -1103,9 +1223,8 @@ end
 -- Feature
 do
 	local fl = section(pFeature, "Fly")
-	toggle(fl, "Fly", "Fly freely, use the arrow buttons for up / down", function(v)
+	toggle(fl, "Fly", "Fly freely, look up or down to change height", function(v)
 		flyOn = v
-		updatePad()
 		if v then startFly() else stopFly() end
 	end)
 	numInput(fl, "Fly Speed", "Flying speed (1 - 500)", flySpeed, function(n) flySpeed = math.clamp(n, 1, 500) end)
@@ -1113,7 +1232,6 @@ do
 	local vf = section(pFeature, "Vehicle Fly")
 	toggle(vf, "Vehicle Fly", "Fly the vehicle you are sitting in", function(v)
 		vfOn = v
-		updatePad()
 		if not v then stopVF() end
 	end)
 	numInput(vf, "Vehicle Speed", "Vehicle flying speed (1 - 500)", vfSpeed, function(n) vfSpeed = math.clamp(n, 1, 500) end)
@@ -1129,27 +1247,30 @@ end
 
 -- Tools
 do
-	local tpc = section(pTools, "Player Teleport")
-	local _, onlineLbl = item(tpc, "Players Online", "Total: " .. #Players:GetPlayers() .. " players")
-	refreshers[#refreshers + 1] = function()
-		onlineLbl.Text = "Total: " .. #Players:GetPlayers() .. " players"
-	end
-	local ddTp = dropdown(tpc, "Select Player", "Select player to teleport to")
+	local RED = Color3.fromRGB(205, 52, 62)
 
-	local act = section(pTools, "Actions")
-	actionBtn(act, "Teleport to Player", "Teleport to selected player's location", "Teleport", function()
-		local p = ddTp.Get()
-		if p then
+	local tpc = section(pTools, "Teleport")
+	playerPanel(tpc, {
+		title = "TELEPORT", toggleTitle = "Toggle Teleport Mode", toggleDesc = "Show the player list, tap a player to teleport",
+		onPick = function(p)
 			teleportTo(p)
-			notify("Teleport", "Ke " .. p.DisplayName)
-		else
-			notify("Teleport", "Pilih pemain dulu")
-		end
-	end)
-	actionBtn(act, "Refresh Player List", "Update list of online players", "Refresh", function()
-		refreshAll()
-		notify("Player List", "Daftar diperbarui")
-	end)
+			notify("Teleport", "Ke " .. p.Name)
+		end,
+		status = function() return "Tap a player to teleport" end,
+	})
+
+	local sp = section(pTools, "Spectator")
+	playerPanel(sp, {
+		title = "SPECTATOR", toggleTitle = "Toggle Spectator Mode", toggleDesc = "Show the spectator panel, tap a player to watch",
+		topText = "Self (Unlock Target)", topActive = function() return specTarget == nil end,
+		onTop = function() stopSpectate() end,
+		onPick = function(p)
+			if specTarget == p then stopSpectate() else spectate(p) end
+		end,
+		isActive = function(p) return specTarget == p end, prefix = "[LOCKED] ", activeColor = RED,
+		status = function() return "Target: " .. (specTarget and specTarget.Name or "Self") end,
+		onClose = function() stopSpectate() end,
+	})
 
 	local sv = section(pTools, "Saved Position")
 	local savedCF
@@ -1169,92 +1290,30 @@ do
 			notify("Posisi", "Belum ada posisi tersimpan")
 		end
 	end)
-
-	local sp = section(pTools, "Spectator")
-	local specOpen = false
-	local fSp, stLbl = item(sp, "Spectate", "Tidak sedang spectate")
-	fSp.LayoutOrder = 1
-	specLabel = stLbl
-	local spBtn = mk("TextButton", {
-		Size = UDim2.fromOffset(86, 28), Position = UDim2.new(1, -98, 0.5, -14), BackgroundColor3 = ACC,
-		Text = "Spectate", TextColor3 = Color3.new(1, 1, 1), Font = FONTB, TextSize = 12,
-	}, fSp)
-	corner(spBtn, 7)
-	local specList = mk("ScrollingFrame", {
-		Size = UDim2.new(1, 0, 0, 0), BackgroundColor3 = ROW, BorderSizePixel = 0, Visible = false, ScrollBarThickness = 2,
-		ScrollBarImageColor3 = ACC, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, LayoutOrder = 2,
-	}, sp)
-	corner(specList, 8)
-	mk("UIStroke", {Color = LINE}, specList)
-	mk("UIListLayout", {Padding = UDim.new(0, 4)}, specList)
-	mk("UIPadding", {PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4)}, specList)
-
-	local function rebuildSpec()
-		for _, c in ipairs(specList:GetChildren()) do
-			if c:IsA("GuiObject") then c:Destroy() end
-		end
-		local ps = {}
-		for _, p in ipairs(Players:GetPlayers()) do
-			if p ~= LP then ps[#ps + 1] = p end
-		end
-		table.sort(ps, function(x, y) return string.lower(x.Name) < string.lower(y.Name) end)
-		if #ps == 0 then
-			mk("TextLabel", {
-				Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1, Text = "Tidak ada pemain lain",
-				TextColor3 = MUT, Font = FONT, TextSize = 12,
-			}, specList)
-		end
-		for _, p in ipairs(ps) do
-			local r = mk("Frame", {Size = UDim2.new(1, 0, 0, 46), BackgroundColor3 = CARD, BorderSizePixel = 0}, specList)
-			corner(r, 8)
-			mk("TextLabel", {
-				Size = UDim2.new(1, -90, 0, 20), Position = UDim2.fromOffset(10, 4), BackgroundTransparency = 1, Text = p.DisplayName,
-				TextColor3 = TXT, Font = FONTB, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-			}, r)
-			mk("TextLabel", {
-				Size = UDim2.new(1, -90, 0, 16), Position = UDim2.fromOffset(10, 24), BackgroundTransparency = 1, Text = "@" .. p.Name,
-				TextColor3 = MUT, Font = FONT, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-			}, r)
-			local on = (specTarget == p)
-			local b = mk("TextButton", {
-				Size = UDim2.fromOffset(66, 28), Position = UDim2.new(1, -74, 0.5, -14),
-				BackgroundColor3 = on and Color3.fromRGB(205, 52, 62) or ACC, Text = on and "STOP" or "VIEW",
-				TextColor3 = Color3.new(1, 1, 1), Font = FONTB, TextSize = 12,
-			}, r)
-			corner(b, 7)
-			b.Activated:Connect(function()
-				if specTarget == p then
-					stopSpectate()
-					notify("Spectator", "Berhenti spectate")
-				else
-					spectate(p)
-					notify("Spectator", "Melihat " .. p.DisplayName)
-				end
-				rebuildSpec()
-			end)
-		end
-		specList.Size = UDim2.new(1, 0, 0, math.clamp(math.max(#ps, 1) * 50 + 8, 40, 214))
-	end
-	spBtn.Activated:Connect(function()
-		specOpen = not specOpen
-		specList.Visible = specOpen
-		spBtn.Text = specOpen and "Hide" or "Spectate"
-		if specOpen then rebuildSpec() end
-	end)
-	refreshers[#refreshers + 1] = function()
-		if specOpen then rebuildSpec() end
-	end
 end
 
 -- Visual
 do
 	local es = section(pVisual, "ESP")
-	toggle(es, "Player ESP", "Highlight players with name and distance", function(v)
+	toggle(es, "Player ESP", "Highlight all players with name and distance", function(v)
 		espOn = v
-		if not v then clearAllEsp() end
 	end)
+	playerPanel(es, {
+		title = "TARGET ESP", toggleTitle = "Select ESP Targets", toggleDesc = "ESP only on the players you pick (tap again to remove)",
+		topText = "Clear All Targets", topActive = function() return next(espTargets) == nil end,
+		onTop = function()
+			for k in pairs(espTargets) do espTargets[k] = nil end
+		end,
+		onPick = function(p)
+			if espTargets[p] then espTargets[p] = nil else espTargets[p] = true end
+		end,
+		isActive = function(p) return espTargets[p] == true end, prefix = "[ESP] ", activeColor = Color3.fromRGB(40, 120, 220),
+		status = function()
+			local n = 0
+			for _ in pairs(espTargets) do n = n + 1 end
+			return "Targets: " .. n
+		end,
+	})
 
 	local lt = section(pVisual, "Lighting")
 	toggle(lt, "Fullbright", "Remove darkness and shadows", function(v)
