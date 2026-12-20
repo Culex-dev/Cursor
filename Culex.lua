@@ -937,8 +937,8 @@ local function playerPanel(body, cfg)
 	local pw = math.clamp(math.floor(vp.X * 0.30), 210, 270)
 	local ph = math.clamp(math.floor(vp.Y * 0.72), 200, 300)
 	local panel = mk("Frame", {
-		Size = UDim2.fromOffset(pw, ph), Position = UDim2.new(1, -pw - 8, 0, 56), BackgroundColor3 = BG,
-		BorderSizePixel = 0, Visible = false, ClipsDescendants = true,
+		Size = UDim2.fromOffset(pw, ph), Position = UDim2.new(0.5, -pw / 2, 0.5, -ph / 2), BackgroundColor3 = BG,
+		BorderSizePixel = 0, Visible = false, ClipsDescendants = true, ZIndex = 0,
 	}, gui)
 	corner(panel, 10)
 	mk("UIStroke", {Color = ACC, Thickness = 1.5}, panel)
