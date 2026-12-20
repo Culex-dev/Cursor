@@ -19,6 +19,9 @@ local TweenService = svc("TweenService")
 local CoreGui   = svc("CoreGui")
 local Stats     = svc("Stats")
 local MarketplaceService = svc("MarketplaceService")
+local VirtualUser = svc("VirtualUser")
+local TeleportService = svc("TeleportService")
+local HttpService = svc("HttpService")
 local LP        = Players.LocalPlayer
 
 local genv = (getgenv and getgenv()) or _G
@@ -83,6 +86,12 @@ pcall(function() if syn and syn.protect_gui then syn.protect_gui(gui) end end)
 local okParent = pcall(function() gui.Parent = (gethui and gethui()) or CoreGui end)
 if not okParent or not gui.Parent then gui.Parent = LP:WaitForChild("PlayerGui") end
 local espFolder = mk("Folder", {Name = "CulexESP"}, gui)
+local lineGui = mk("ScreenGui", {
+	Name = "CulexLines", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 997,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+})
+pcall(function() if syn and syn.protect_gui then syn.protect_gui(lineGui) end end)
+lineGui.Parent = gui.Parent
 
 local function makeDraggable(handle, target)
 	local dragging, startPos, startInput, moved = false, nil, nil, 0
@@ -347,15 +356,16 @@ local function teleportTo(p)
 end
 
 ----------------------------------------------------------------
--- FITUR: ESP (semua pemain / khusus target)
+-- FITUR: ESP (semua pemain / khusus target, tracer, health bar, box)
 ----------------------------------------------------------------
 local espOn, espObjs = false, {}
 local espTargets = {}
+local espTracer, espHealth, espBox = false, false, false
 local TARGET_COLOR = Color3.fromRGB(255, 70, 70)
 local function clearEsp(p)
 	local o = espObjs[p]
 	if o then
-		o.hl:Destroy(); o.bb:Destroy()
+		o.hl:Destroy(); o.bb:Destroy(); o.line:Destroy(); o.box:Destroy()
 		espObjs[p] = nil
 	end
 end
@@ -370,13 +380,24 @@ local function makeEsp(p)
 		DepthMode = Enum.HighlightDepthMode.AlwaysOnTop,
 	}, espFolder)
 	local bb = mk("BillboardGui", {
-		Adornee = head, Size = UDim2.fromOffset(140, 22), StudsOffset = Vector3.new(0, 2.5, 0), AlwaysOnTop = true,
+		Adornee = head, Size = UDim2.fromOffset(140, 34), StudsOffset = Vector3.new(0, 2.8, 0), AlwaysOnTop = true,
 	}, espFolder)
 	local t = mk("TextLabel", {
-		Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = p.DisplayName, TextColor3 = Color3.new(1, 1, 1),
+		Size = UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1, Text = p.DisplayName, TextColor3 = Color3.new(1, 1, 1),
 		TextStrokeTransparency = 0.3, Font = FONTB, TextSize = 13,
 	}, bb)
-	espObjs[p] = {hl = hl, bb = bb, t = t, char = c}
+	local barBG = mk("Frame", {
+		Size = UDim2.fromOffset(100, 5), Position = UDim2.new(0.5, -50, 0, 22), BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+		BorderSizePixel = 0, Visible = false,
+	}, bb)
+	local barFill = mk("Frame", {Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = Color3.fromRGB(70, 200, 90), BorderSizePixel = 0}, barBG)
+	local box = mk("SelectionBox", {
+		Adornee = c, Color3 = Color3.new(1, 1, 1), LineThickness = 0.03, SurfaceTransparency = 1, Visible = false,
+	}, espFolder)
+	local line = mk("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0, BackgroundColor3 = ACC, Size = UDim2.fromOffset(0, 2), Visible = false,
+	}, lineGui)
+	espObjs[p] = {hl = hl, bb = bb, t = t, barBG = barBG, barFill = barFill, box = box, line = line, char = c}
 end
 local function clearAllEsp() for p in pairs(espObjs) do clearEsp(p) end end
 
@@ -398,7 +419,19 @@ track(RS.Heartbeat:Connect(function(dt)
 				local o = espObjs[p]
 				if (not o) or o.char ~= p.Character then makeEsp(p) o = espObjs[p] end
 				if o then
-					o.hl.FillColor = isT and TARGET_COLOR or ACC
+					local col = isT and TARGET_COLOR or ACC
+					o.hl.FillColor = col
+					o.line.BackgroundColor3 = col
+					o.box.Visible = espBox
+					o.barBG.Visible = espHealth
+					if espHealth then
+						local hh = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+						if hh then
+							local ratio = math.clamp(hh.Health / math.max(hh.MaxHealth, 1), 0, 1)
+							o.barFill.Size = UDim2.new(ratio, 0, 1, 0)
+							o.barFill.BackgroundColor3 = Color3.fromHSV(ratio * 0.33, 0.8, 0.9)
+						end
+					end
 					local tr = root(p.Character)
 					if myRoot and tr then
 						o.t.Text = p.DisplayName .. " [" .. math.floor((myRoot.Position - tr.Position).Magnitude) .. "m]"
@@ -410,6 +443,121 @@ track(RS.Heartbeat:Connect(function(dt)
 		end
 	end
 end))
+
+-- Garis tracer (dari bawah-tengah layar ke tiap pemain)
+track(RS.RenderStepped:Connect(function()
+	local cam = Workspace.CurrentCamera
+	if not cam then return end
+	local vs = cam.ViewportSize
+	for p, o in pairs(espObjs) do
+		local line = o.line
+		local shown = false
+		if espTracer then
+			local tr = root(p.Character)
+			if tr then
+				local sp = cam:WorldToViewportPoint(tr.Position)
+				if sp.Z > 0 then
+					local a = Vector2.new(vs.X / 2, vs.Y)
+					local b2 = Vector2.new(sp.X, sp.Y)
+					local d = b2 - a
+					line.Size = UDim2.fromOffset(d.Magnitude, 2)
+					line.Position = UDim2.fromOffset((a.X + b2.X) / 2, (a.Y + b2.Y) / 2)
+					line.Rotation = math.deg(math.atan2(d.Y, d.X))
+					shown = true
+				end
+			end
+		end
+		line.Visible = shown
+	end
+end))
+
+----------------------------------------------------------------
+-- FITUR: Anti-Void, Anti-AFK, FOV, Gravity
+----------------------------------------------------------------
+local avOn, avSafe, avTick = false, nil, 0
+track(RS.Heartbeat:Connect(function(dt)
+	if not avOn then return end
+	avTick = avTick + dt
+	if avTick < 0.25 then return end
+	avTick = 0
+	local h, r = hum(), root()
+	if not (h and r) then return end
+	if h.FloorMaterial ~= Enum.Material.Air and not flyOn and not vfOn and not npOn and not flingOn then
+		avSafe = r.CFrame + Vector3.new(0, 3, 0)
+	end
+	if avSafe then
+		local killY = Workspace.FallenPartsDestroyHeight
+		if r.Position.Y < killY + 60 or r.Position.Y < avSafe.Position.Y - 400 then
+			r.AssemblyLinearVelocity = Vector3.zero
+			r.CFrame = avSafe
+		end
+	end
+end))
+
+local afkConn
+local function setAntiAfk(v)
+	if afkConn then afkConn:Disconnect() afkConn = nil end
+	if v then
+		afkConn = LP.Idled:Connect(function()
+			pcall(function()
+				VirtualUser:CaptureController()
+				VirtualUser:ClickButton2(Vector2.new())
+			end)
+		end)
+	end
+end
+
+local fovOn, fovValue, fovOrig = false, 90, 70
+track(RS.RenderStepped:Connect(function()
+	if fovOn then
+		local cam = Workspace.CurrentCamera
+		if cam and cam.FieldOfView ~= fovValue then cam.FieldOfView = fovValue end
+	end
+end))
+local gravOn, gravValue, gravOrig = false, 100, 196.2
+track(RS.Heartbeat:Connect(function()
+	if gravOn and Workspace.Gravity ~= gravValue then Workspace.Gravity = gravValue end
+end))
+
+----------------------------------------------------------------
+-- FITUR: Freecam
+----------------------------------------------------------------
+local fcSpeed = 60
+local fcPart, fcConn
+local function stopFreecam()
+	if fcConn then fcConn:Disconnect() fcConn = nil end
+	if fcPart then
+		fcPart:Destroy()
+		fcPart = nil
+		local r, h, cam = root(), hum(), Workspace.CurrentCamera
+		if r then r.Anchored = false end
+		if cam and h then cam.CameraSubject = h end
+	end
+end
+local function startFreecam()
+	stopFreecam()
+	local cam, r, h = Workspace.CurrentCamera, root(), hum()
+	if not (cam and r and h) then return end
+	fcPart = mk("Part", {
+		Name = "CulexFreecam", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1,
+		Size = Vector3.new(1, 1, 1), CFrame = CFrame.new(r.Position + Vector3.new(0, 2, 0)),
+	}, Workspace)
+	r.Anchored = true
+	cam.CameraSubject = fcPart
+	fcConn = RS.RenderStepped:Connect(function(dt)
+		local c, hh = Workspace.CurrentCamera, hum()
+		if not (fcPart and fcPart.Parent and c) then return end
+		if c.CameraSubject ~= fcPart then c.CameraSubject = fcPart end
+		local mv = hh and c.CFrame:VectorToObjectSpace(hh.MoveDirection) or Vector3.zero
+		local dir = c.CFrame.LookVector * (-mv.Z) + c.CFrame.RightVector * mv.X
+		local up = 0
+		if UIS:IsKeyDown(Enum.KeyCode.E) then up = up + 1 end
+		if UIS:IsKeyDown(Enum.KeyCode.Q) then up = up - 1 end
+		dir = dir + Vector3.new(0, up, 0)
+		if dir.Magnitude > 1 then dir = dir.Unit end
+		fcPart.CFrame = fcPart.CFrame + dir * fcSpeed * dt
+	end)
+end
 
 ----------------------------------------------------------------
 -- FITUR: Fullbright, No Fog, Day, Night
@@ -560,6 +708,172 @@ local btnMin = mk("TextButton", {
 local btnClose = mk("TextButton", {
 	Size = UDim2.fromOffset(32, 32), Position = UDim2.new(1, -38, 0, 2), BackgroundTransparency = 1,
 	Text = "✕", TextColor3 = MUT, Font = FONTB, TextSize = 14,
+}, Top)
+makeDraggable(Top, Main)
+
+-- Bulatan logo saat menu diminimize
+local Bubble = mk("ImageButton", {
+	Size = UDim2.fromOffset(46, 46), Position = UDim2.new(0.5, -23, 0, 6),
+	BackgroundTransparency = logoAsset and 1 or 0, BackgroundColor3 = BG, Image = logoAsset or "",
+	Visible = false, AutoButtonColor = false,
+}, gui)
+if not logoAsset then
+	corner(Bubble, 23)
+	mk("UIStroke", {Color = ACC, Thickness = 2}, Bubble)
+	mk("TextLabel", {
+		Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = "C", TextColor3 = ACC, Font = FONTB, TextSize = 22,
+	}, Bubble)
+end
+local bubbleDragged = makeDraggable(Bubble, Bubble)
+Bubble.Activated:Connect(function()
+	if bubbleDragged() then return end
+	Main.Visible = true; Bubble.Visible = false
+end)
+btnMin.Activated:Connect(function() Main.Visible = false; Bubble.Visible = true end)
+
+local Body = mk("Frame", {Size = UDim2.new(1, 0, 1, -36), Position = UDim2.fromOffset(0, 36), BackgroundTransparency = 1}, Main)
+
+-- Sidebar
+local SIDE_W = 0.27
+local Side = mk("Frame", {Size = UDim2.new(SIDE_W, 0, 1, 0), BackgroundColor3 = BG, BorderSizePixel = 0}, Body)
+mk("Frame", {Size = UDim2.new(0, 1, 1, 0), Position = UDim2.new(1, -1, 0, 0), BackgroundColor3 = LINE, BorderSizePixel = 0}, Side)
+
+local searchBox = mk("TextBox", {
+	Size = UDim2.new(1, -16, 0, 30), Position = UDim2.fromOffset(8, 8), BackgroundColor3 = CARD,
+	Text = "", PlaceholderText = "Search...", PlaceholderColor3 = MUT, TextColor3 = TXT,
+	Font = FONT, TextSize = 13, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Left,
+}, Side)
+corner(searchBox, 8)
+mk("UIStroke", {Color = LINE}, searchBox)
+mk("UIPadding", {PaddingLeft = UDim.new(0, 10)}, searchBox)
+
+local SideScroll = mk("ScrollingFrame", {
+	Size = UDim2.new(1, -2, 1, -100), Position = UDim2.fromOffset(0, 46), BackgroundTransparency = 1, BorderSizePixel = 0,
+	ScrollBarThickness = 2, ScrollBarImageColor3 = ACC, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+}, Side)
+mk("UIListLayout", {Padding = UDim.new(0, 3)}, SideScroll)
+mk("UIPadding", {PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 2)}, SideScroll)
+
+-- Profil kecil di bawah sidebar (avatar, nama, @username)
+local Prof = mk("Frame", {Size = UDim2.new(1, -2, 0, 50), Position = UDim2.new(0, 0, 1, -50), BackgroundColor3 = BG, BorderSizePixel = 0}, Side)
+mk("Frame", {Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = LINE, BorderSizePixel = 0}, Prof)
+local av = mk("ImageLabel", {
+	Size = UDim2.fromOffset(32, 32), Position = UDim2.fromOffset(8, 9), BackgroundColor3 = CARD,
+	Image = "rbxthumb://type=AvatarHeadShot&id=" .. LP.UserId .. "&w=150&h=150",
+}, Prof)
+corner(av, 16)
+mk("TextLabel", {
+	Size = UDim2.new(1, -52, 0, 18), Position = UDim2.fromOffset(46, 8), BackgroundTransparency = 1,
+	Text = LP.DisplayName, TextColor3 = TXT, Font = FONTB, TextSize = 12,
+	TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
+}, Prof)
+mk("TextLabel", {
+	Size = UDim2.new(1, -52, 0, 14), Position = UDim2.fromOffset(46, 26), BackgroundTransparency = 1,
+	Text = "@" .. LP.Name, TextColor3 = MUT, Font = FONT, TextSize = 10,
+	TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
+}, Prof)
+
+local Content = mk("Frame", {
+	Size = UDim2.new(1 - SIDE_W, -14, 1, -12), Position = UDim2.new(SIDE_W, 8, 0, 6), BackgroundTransparency = 1,
+}, Body)
+
+-- Grip resize
+local grip = mk("TextButton", {
+	Size = UDim2.fromOffset(22, 22), Position = UDim2.new(1, -22, 1, -22), BackgroundTransparency = 1,
+	Text = "◢", TextColor3 = MUT, Font = FONT, TextSize = 12, ZIndex = 10,
+}, Main)
+do
+	local resizing, startSize, startPos
+	grip.InputBegan:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+			resizing = true; startSize = Main.AbsoluteSize; startPos = i.Position
+			i.Changed:Connect(function()
+				if i.UserInputState == Enum.UserInputState.End then resizing = false end
+			end)
+		end
+	end)
+	track(UIS.InputChanged:Connect(function(i)
+		if resizing and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+			local d = i.Position - startPos
+			Main.Size = UDim2.fromOffset(math.clamp(startSize.X + d.X, 380, 760), math.clamp(startSize.Y + d.Y, 230, 460))
+		end
+	end))
+end
+
+----------------------------------------------------------------
+-- Tab (daftar rata, tanpa grup)
+----------------------------------------------------------------
+local pages, tabBtns, tabOrder = {}, {}, {}
+
+local function showTab(name)
+	for n, p in pairs(pages) do p.Visible = (n == name) end
+	for n, b in pairs(tabBtns) do
+		local on = (n == name)
+		b.btn.TextColor3 = on and TXT or MUT
+		b.btn.BackgroundTransparency = on and 0.35 or 1
+		b.bar.Visible = on
+	end
+end
+
+local function newPage(name)
+	local b = mk("TextButton", {
+		Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = ACTIVE, BackgroundTransparency = 1, Text = name,
+		TextColor3 = MUT, Font = FONTB, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, AutoButtonColor = false,
+	}, SideScroll)
+	corner(b, 7)
+	mk("UIPadding", {PaddingLeft = UDim.new(0, 14)}, b)
+	local bar = mk("Frame", {
+		Size = UDim2.fromOffset(3, 18), Position = UDim2.new(0, -10, 0.5, -9), BackgroundColor3 = ACC,
+		BorderSizePixel = 0, Visible = false,
+	}, b)
+	corner(bar, 2)
+	local f = mk("ScrollingFrame", {
+		Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 2,
+		ScrollBarImageColor3 = ACC, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = false,
+	}, Content)
+	mk("UIListLayout", {Padding = UDim.new(0, 8)}, f)
+	mk("UIPadding", {PaddingRight = UDim.new(0, 4)}, f)
+	pages[name] = f
+	tabBtns[name] = {btn = b, bar = bar}
+	tabOrder[#tabOrder + 1] = name
+	b.Activated:Connect(function() showTab(name) end)
+	return f
+end
+
+searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+	local q = string.lower(searchBox.Text)
+	for _, n in ipairs(tabOrder) do
+		tabBtns[n].btn.Visible = (q == "") or (string.find(string.lower(n), q, 1, true) ~= nil)
+	end
+end)
+
+----------------------------------------------------------------
+-- Notifikasi (toast)
+----------------------------------------------------------------
+local ToastHolder = mk("Frame", {
+	Size = UDim2.fromOffset(250, 220), Position = UDim2.new(1, -266, 0, 64), BackgroundTransparency = 1,
+}, gui)
+mk("UIListLayout", {Padding = UDim.new(0, 6)}, ToastHolder)
+local function notify(title, text)
+	local old = {}
+	for _, c in ipairs(ToastHolder:GetChildren()) do
+		if c:IsA("Frame") then old[#old + 1] = c end
+	end
+	if #old >= 3 then old[1]:Destroy() end
+	local t = mk("Frame", {Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = Color3.fromRGB(32, 32, 38), BorderSizePixel = 0}, ToastHolder)
+	corner(t, 10)
+	mk("UIStroke", {Color = LINE}, t)
+	mk("TextLabel", {
+		Size = UDim2.new(1, -40, 0, 20), Position = UDim2.fromOffset(12, 6), BackgroundTransparency = 1, Text = title,
+		TextColor3 = TXT, Font = FONTB, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
+	}, t)
+	mk("TextLabel", {
+		Size = UDim2.new(1, -40, 0, 18), Position = UDim2.fromOffset(12, 26), BackgroundTransparency = 1, Text = text,
+		TextColor3 = MUT, Font = FONT, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
+	}, t)
+	local cb = mk("TextButton", {
+		Size = UDim2.fromOffset(28, 28), Position = UDim2.new(1, -32, 0, 4), BackgroundTransparency = 1,
+		Text = "✕", TextColor3 = MUT, Font = FONTB, TextSize = 14,
 }, Top)
 makeDraggable(Top, Main)
 
@@ -928,12 +1242,12 @@ local function dropdown(body, title, desc)
 end
 
 ----------------------------------------------------------------
--- Panel pilih pemain di sisi kanan layar (dipakai Teleport, Spectator, Target ESP)
+-- Panel di tengah layar (di belakang menu, tampil saat menu di-minimize)
 ----------------------------------------------------------------
 local panelToggles = {}
-local P_GRAY, P_GREEN = Color3.fromRGB(48, 48, 56), Color3.fromRGB(60, 160, 70)
+local P_GRAY, P_GREEN, P_RED = Color3.fromRGB(48, 48, 56), Color3.fromRGB(60, 160, 70), Color3.fromRGB(205, 52, 62)
 
-local function playerPanel(body, cfg)
+local function panelShell(title)
 	local pw = math.clamp(math.floor(vp.X * 0.30), 210, 270)
 	local ph = math.clamp(math.floor(vp.Y * 0.72), 200, 300)
 	local panel = mk("Frame", {
@@ -944,7 +1258,7 @@ local function playerPanel(body, cfg)
 	mk("UIStroke", {Color = ACC, Thickness = 1.5}, panel)
 	local bar = mk("Frame", {Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = TOP, BorderSizePixel = 0}, panel)
 	mk("TextLabel", {
-		Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = cfg.title, TextColor3 = TXT,
+		Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = title, TextColor3 = TXT,
 		Font = FONTB, TextSize = 14,
 	}, bar)
 	local closeB = mk("TextButton", {
@@ -963,6 +1277,58 @@ local function playerPanel(body, cfg)
 	mk("UIListLayout", {Padding = UDim.new(0, 5)}, list)
 	mk("UIPadding", {PaddingRight = UDim.new(0, 4)}, list)
 
+	local sh = {panel = panel, status = status, list = list, active = false}
+	function sh.applyVis() panel.Visible = sh.active and not Main.Visible end
+	track(Main:GetPropertyChangedSignal("Visible"):Connect(sh.applyVis))
+	function sh.clear()
+		for _, c in ipairs(list:GetChildren()) do
+			if c:IsA("GuiObject") then c:Destroy() end
+		end
+	end
+	function sh.row(text, order, color)
+		local btn = mk("TextButton", {
+			Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = color or P_GRAY, Text = text, TextColor3 = TXT, Font = FONT,
+			TextSize = 12, AutoButtonColor = true, LayoutOrder = order, TextTruncate = Enum.TextTruncate.AtEnd,
+		}, list)
+		corner(btn, 6)
+		return btn
+	end
+	function sh.every(fn)
+		local acc = 0
+		track(RS.Heartbeat:Connect(function(dt)
+			if not panel.Visible then return end
+			acc = acc + dt
+			if acc >= 0.5 then
+				acc = 0
+				fn()
+			end
+		end))
+	end
+	function sh.bind(body, toggleTitle, toggleDesc, onOpen, onClose)
+		local api
+		api = toggle(body, toggleTitle, toggleDesc, function(v)
+			if v then
+				for _, o in ipairs(panelToggles) do
+					if o.api ~= api and o.active() then o.api.Set(false) end
+				end
+				sh.active = true
+				sh.applyVis()
+				if onOpen then onOpen() end
+			else
+				sh.active = false
+				sh.applyVis()
+				if onClose then onClose() end
+			end
+		end)
+		panelToggles[#panelToggles + 1] = {api = api, active = function() return sh.active end}
+		closeB.Activated:Connect(function() api.Set(false) end)
+		return api
+	end
+	return sh
+end
+
+local function playerPanel(body, cfg)
+	local sh = panelShell(cfg.title)
 	local topBtn
 	local entries = {}
 	local function dist(p)
@@ -978,30 +1344,20 @@ local function playerPanel(body, cfg)
 			local base = p.Name .. (d and (" (" .. d .. "m)") or "")
 			if cfg.isActive and cfg.isActive(p) then
 				btn.Text = (cfg.prefix or "") .. base
-				btn.BackgroundColor3 = cfg.activeColor or Color3.fromRGB(205, 52, 62)
+				btn.BackgroundColor3 = cfg.activeColor or P_RED
 			else
 				btn.Text = base
 				btn.BackgroundColor3 = P_GRAY
 			end
 		end
-		status.Text = cfg.status and cfg.status() or ""
-	end
-	local function newRow(text, order)
-		local btn = mk("TextButton", {
-			Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = P_GRAY, Text = text, TextColor3 = TXT, Font = FONT,
-			TextSize = 12, AutoButtonColor = true, LayoutOrder = order, TextTruncate = Enum.TextTruncate.AtEnd,
-		}, list)
-		corner(btn, 6)
-		return btn
+		sh.status.Text = cfg.status and cfg.status() or ""
 	end
 	local function rebuild()
-		for _, c in ipairs(list:GetChildren()) do
-			if c:IsA("GuiObject") then c:Destroy() end
-		end
+		sh.clear()
 		entries = {}
 		topBtn = nil
 		if cfg.topText then
-			topBtn = newRow(cfg.topText, 0)
+			topBtn = sh.row(cfg.topText, 0)
 			topBtn.Activated:Connect(function()
 				cfg.onTop()
 				restyle()
@@ -1010,7 +1366,7 @@ local function playerPanel(body, cfg)
 		local order = 1
 		for _, p in ipairs(Players:GetPlayers()) do
 			if p ~= LP then
-				local btn = newRow(p.Name, order)
+				local btn = sh.row(p.Name, order)
 				order = order + 1
 				entries[p] = btn
 				btn.Activated:Connect(function()
@@ -1022,37 +1378,172 @@ local function playerPanel(body, cfg)
 		restyle()
 	end
 	refreshers[#refreshers + 1] = function()
-		if panel.Visible then rebuild() end
+		if sh.active then rebuild() end
 	end
-	do
-		local acc = 0
-		track(RS.Heartbeat:Connect(function(dt)
-			if not panel.Visible then return end
-			acc = acc + dt
-			if acc >= 0.5 then
-				acc = 0
-				restyle()
-			end
-		end))
-	end
+	sh.every(restyle)
+	return sh.bind(body, cfg.toggleTitle, cfg.toggleDesc, rebuild, cfg.onClose)
+end
 
-	local api
-	api = toggle(body, cfg.toggleTitle, cfg.toggleDesc, function(v)
-		if v then
-			for _, o in ipairs(panelToggles) do
-				if o.api ~= api and o.frame.Visible then o.api.Set(false) end
+-- Banyak posisi tersimpan
+local function positionPanel(body)
+	local sh = panelShell("SAVED POSITIONS")
+	local saved, counter = {}, 0
+	local function restyle()
+		local r = root()
+		for _, e in ipairs(saved) do
+			if e.btn and e.btn.Parent then
+				local d = r and math.floor((r.Position - e.cf.Position).Magnitude)
+				e.btn.Text = e.name .. (d and (" (" .. d .. "m)") or "")
 			end
-			panel.Visible = true
-			rebuild()
-		else
-			panel.Visible = false
-			if cfg.onClose then cfg.onClose() end
 		end
+		sh.status.Text = "Saved: " .. #saved
+	end
+	local function rebuild()
+		sh.clear()
+		local top = sh.row("+ Save Current Position", 0, P_GREEN)
+		top.Activated:Connect(function()
+			local r = root()
+			if not r then return end
+			counter = counter + 1
+			saved[#saved + 1] = {name = "Pos " .. counter, cf = r.CFrame}
+			notify("Posisi", "Pos " .. counter .. " tersimpan")
+			rebuild()
+		end)
+		for i, e in ipairs(saved) do
+			local f = mk("Frame", {Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1, LayoutOrder = i}, sh.list)
+			local b = mk("TextButton", {
+				Size = UDim2.new(1, -40, 1, 0), BackgroundColor3 = P_GRAY, Text = e.name, TextColor3 = TXT,
+				Font = FONT, TextSize = 12, TextTruncate = Enum.TextTruncate.AtEnd,
+			}, f)
+			corner(b, 6)
+			local x = mk("TextButton", {
+				Size = UDim2.fromOffset(34, 34), Position = UDim2.new(1, -34, 0, 0), BackgroundColor3 = P_RED, Text = "✕",
+				TextColor3 = Color3.new(1, 1, 1), Font = FONTB, TextSize = 13,
+			}, f)
+			corner(x, 6)
+			e.btn = b
+			b.Activated:Connect(function()
+				local r = root()
+				if r then
+					r.CFrame = e.cf
+					notify("Teleport", e.name)
+				end
+			end)
+			x.Activated:Connect(function()
+				for j, v in ipairs(saved) do
+					if v == e then
+						table.remove(saved, j)
+						break
+					end
+				end
+				rebuild()
+			end)
+		end
+		restyle()
+	end
+	sh.every(restyle)
+	return sh.bind(body, "Toggle Saved Positions", "Save several spots, tap one to teleport there", rebuild)
+end
+
+-- Freecam
+local function freecamPanel(body)
+	local sh = panelShell("FREECAM")
+	local api
+	local function setStatus() sh.status.Text = "Speed: " .. fcSpeed end
+	local function rebuild()
+		sh.clear()
+		sh.row("Speed +10", 1).Activated:Connect(function()
+			fcSpeed = math.min(fcSpeed + 10, 500)
+			setStatus()
+		end)
+		sh.row("Speed -10", 2).Activated:Connect(function()
+			fcSpeed = math.max(fcSpeed - 10, 10)
+			setStatus()
+		end)
+		sh.row("Exit Freecam", 3, P_RED).Activated:Connect(function()
+			if api then api.Set(false) end
+		end)
+		setStatus()
+	end
+	api = sh.bind(body, "Toggle Freecam", "Free camera, move with the joystick (your character stays in place)", function()
+		startFreecam()
+		rebuild()
+	end, function()
+		stopFreecam()
 	end)
-	panelToggles[#panelToggles + 1] = {api = api, frame = panel}
-	closeB.Activated:Connect(function() api.Set(false) end)
 	return api
 end
+
+-- Server: rejoin / server hop (tekan dua kali untuk konfirmasi)
+local function confirmBtn(body, title, desc, text, action)
+	local b
+	local pending = false
+	b = actionBtn(body, title, desc, text, function()
+		if not pending then
+			pending = true
+			b.Text = "Sure?"
+			task.delay(3, function()
+				if pending and b.Parent then
+					pending = false
+					b.Text = text
+				end
+			end)
+		else
+			pending = false
+			b.Text = text
+			action()
+		end
+	end)
+	return b
+end
+
+local function rejoin()
+	notify("Rejoin", "Masuk ulang...")
+	pcall(function()
+		if #Players:GetPlayers() <= 1 then
+			TeleportService:Teleport(game.PlaceId, LP)
+		else
+			TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LP)
+		end
+	end)
+end
+
+local function serverHop()
+	notify("Server Hop", "Mencari server...")
+	task.spawn(function()
+		local url = "https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=100"
+		local ok, data = pcall(function()
+			local raw
+			if request then raw = request({Url = url, Method = "GET"}).Body else raw = game:HttpGet(url) end
+			return HttpService:JSONDecode(raw)
+		end)
+		if not (ok and data and data.data) then
+			notify("Server Hop", "Gagal mengambil daftar server")
+			return
+		end
+		local pick
+		for _, sv in ipairs(data.data) do
+			if sv.id ~= game.JobId and sv.playing and sv.maxPlayers and sv.playing < sv.maxPlayers - 1 then
+				pick = sv
+				break
+			end
+		end
+		if not pick then
+			notify("Server Hop", "Tidak ada server lain")
+			return
+		end
+		pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, pick.id, LP) end)
+	end)
+end
+
+-- Notifikasi pemain masuk / keluar
+local jlOn = false
+track(Players.PlayerAdded:Connect(function(p)
+	if jlOn then notify("Pemain masuk", p.DisplayName .. " (@" .. p.Name .. ")") end
+end))
+track(Players.PlayerRemoving:Connect(function(p)
+	if jlOn then notify("Pemain keluar", p.DisplayName .. " (@" .. p.Name .. ")") end
+end))
 
 ----------------------------------------------------------------
 -- Halaman
@@ -1147,9 +1638,9 @@ do
 	-- Kartu 4: update logs
 	local logs = {
 		"[+] Player: WalkSpeed, Infinite Jump & Power Jump",
-		"[+] Feature: Fly, Vehicle Fly, Fling & Noclip",
-		"[+] Tools: Teleport Menu, Spectator & Simpan Posisi",
-		"[+] Visual: ESP, Fullbright, No Fog, Day & Night",
+		"[+] Feature: Fly, Fling, Noclip, Anti-Void & Anti-AFK",
+		"[+] Tools: Teleport, Spectator, Freecam, Posisi & Server Hop",
+		"[+] Visual: ESP target, tracer, health, box & lighting",
 		"[+] Profil Session User & notifikasi",
 	}
 	local c4 = card(14 + 24 + 10 + 1 + 12 + 22 + 6 + #logs * 22 + 14)
@@ -1218,6 +1709,23 @@ do
 		end
 	end)
 	numInput(jp, "Jump Power", "Jump power value (0 - 1000)", pjValue, function(n) pjValue = math.clamp(n, 0, 1000) end)
+
+	local cw = section(pPlayer, "Camera & World")
+	toggle(cw, "Custom FOV", "Change the camera field of view", function(v)
+		fovOn = v
+		local cam = Workspace.CurrentCamera
+		if v then
+			if cam then fovOrig = cam.FieldOfView end
+		elseif cam then
+			cam.FieldOfView = fovOrig
+		end
+	end)
+	numInput(cw, "FOV", "Field of view value (30 - 120)", fovValue, function(n) fovValue = math.clamp(n, 30, 120) end)
+	toggle(cw, "Custom Gravity", "Change the world gravity", function(v)
+		gravOn = v
+		if v then gravOrig = Workspace.Gravity else Workspace.Gravity = gravOrig end
+	end)
+	numInput(cw, "Gravity", "Gravity value (0 - 500, normal is about 196)", gravValue, function(n) gravValue = math.clamp(n, 0, 500) end)
 end
 
 -- Feature
@@ -1243,6 +1751,13 @@ do
 	toggle(mv, "Fling", "Spin to fling players you touch (turn off when done)", function(v)
 		if v then startFling() else stopFling() end
 	end)
+
+	local sf = section(pFeature, "Safety")
+	toggle(sf, "Anti-Void", "Return to your last safe spot if you fall into the void", function(v)
+		avOn = v
+		if not v then avSafe = nil end
+	end)
+	toggle(sf, "Anti-AFK", "Prevent being kicked for idling", function(v) setAntiAfk(v) end)
 end
 
 -- Tools
@@ -1272,24 +1787,16 @@ do
 		onClose = function() stopSpectate() end,
 	})
 
-	local sv = section(pTools, "Saved Position")
-	local savedCF
-	actionBtn(sv, "Save Position", "Save current position for later teleport back", "Save", function()
-		local r = root()
-		if r then
-			savedCF = r.CFrame
-			notify("Posisi", "Tersimpan")
-		end
-	end)
-	actionBtn(sv, "Teleport to Saved Position", "Teleport to previously saved position", "Teleport", function()
-		local r = root()
-		if r and savedCF then
-			r.CFrame = savedCF
-			notify("Posisi", "Teleport ke posisi tersimpan")
-		else
-			notify("Posisi", "Belum ada posisi tersimpan")
-		end
-	end)
+	local sv = section(pTools, "Saved Positions")
+	positionPanel(sv)
+
+	local fc = section(pTools, "Freecam")
+	freecamPanel(fc)
+
+	local srv = section(pTools, "Server")
+	confirmBtn(srv, "Rejoin", "Rejoin this server (tap twice)", "Rejoin", rejoin)
+	confirmBtn(srv, "Server Hop", "Move to another public server (tap twice)", "Hop", serverHop)
+	toggle(srv, "Join / Leave Alerts", "Notify when players join or leave", function(v) jlOn = v end)
 end
 
 -- Visual
@@ -1314,6 +1821,9 @@ do
 			return "Targets: " .. n
 		end,
 	})
+	toggle(es, "ESP Tracer", "Line from the screen bottom to each ESP player", function(v) espTracer = v end)
+	toggle(es, "ESP Health Bar", "Show a health bar under each name", function(v) espHealth = v end)
+	toggle(es, "ESP Box", "Draw a box around each ESP player", function(v) espBox = v end)
 
 	local lt = section(pVisual, "Lighting")
 	toggle(lt, "Fullbright", "Remove darkness and shadows", function(v)
@@ -1324,6 +1834,7 @@ do
 		if v then saveNF() else restoreNF() end
 		nfOn = v
 	end)
+	numInput(lt, "Time of Day", "Set the hour (0 - 24)", 14, function(n) Lighting.ClockTime = math.clamp(n, 0, 24) end)
 	actionBtn(lt, "Day", "Set the time to day", "Day", function() Lighting.ClockTime = 14 end)
 	actionBtn(lt, "Night", "Set the time to night", "Night", function() Lighting.ClockTime = 0 end)
 end
@@ -1337,16 +1848,61 @@ local function cleanup()
 	local h0 = hum()
 	if wasWs and h0 then pcall(function() h0.WalkSpeed = wsOrig end) end
 	if wasPj and h0 then pcall(function() h0.UseJumpPower = pjOrigUse; h0.JumpPower = pjOrig end) end
-	stopFly(); stopVF(); stopNoclip(); stopFling(); stopSpectate(); clearAllEsp()
+	stopFly(); stopVF(); stopNoclip(); stopFling(); stopSpectate(); stopFreecam(); clearAllEsp()
+	setAntiAfk(false)
+	avOn = false
+	espTracer, espHealth, espBox, jlOn = false, false, false, false
+	for k in pairs(espTargets) do espTargets[k] = nil end
+	if fovOn and Workspace.CurrentCamera then Workspace.CurrentCamera.FieldOfView = fovOrig end
+	fovOn = false
+	if gravOn then Workspace.Gravity = gravOrig end
+	gravOn = false
 	if fbOn then restoreFB() end
 	if nfOn then restoreNF() end
 	fbOn, nfOn = false, false
 	for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
 	conns = {}
 	if gui then gui:Destroy() end
+	if lineGui then lineGui:Destroy() end
 	genv.CULEX_UTIL_CLEANUP = nil
 end
 genv.CULEX_UTIL_CLEANUP = cleanup
-btnClose.Activated:Connect(cleanup)
+
+-- Dialog konfirmasi tutup menu
+local Confirm = mk("Frame", {
+	Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.5,
+	BorderSizePixel = 0, Visible = false, Active = true, ZIndex = 100,
+}, gui)
+local dlg = mk("Frame", {
+	Size = UDim2.fromOffset(300, 142), Position = UDim2.new(0.5, -150, 0.5, -71), BackgroundColor3 = BG,
+	BackgroundTransparency = 0.05, BorderSizePixel = 0,
+}, Confirm)
+corner(dlg, 12)
+mk("UIStroke", {Color = ACC, Thickness = 1.5}, dlg)
+mk("TextLabel", {
+	Size = UDim2.new(1, -24, 0, 24), Position = UDim2.fromOffset(12, 10), BackgroundTransparency = 1,
+	Text = "Tutup Menu", TextColor3 = ACC, Font = FONTB, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left,
+}, dlg)
+mk("TextLabel", {
+	Size = UDim2.new(1, -24, 0, 42), Position = UDim2.fromOffset(12, 38), BackgroundTransparency = 1,
+	Text = "Apakah kamu setuju untuk menutup menu script?", TextColor3 = TXT, Font = FONT, TextSize = 13,
+	TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+}, dlg)
+local yesB = mk("TextButton", {
+	Size = UDim2.new(0.5, -18, 0, 34), Position = UDim2.new(0, 12, 1, -46), BackgroundColor3 = Color3.fromRGB(205, 52, 62),
+	Text = "Yes", TextColor3 = Color3.new(1, 1, 1), Font = FONTB, TextSize = 14,
+}, dlg)
+corner(yesB, 8)
+local noB = mk("TextButton", {
+	Size = UDim2.new(0.5, -18, 0, 34), Position = UDim2.new(0.5, 6, 1, -46), BackgroundColor3 = Color3.fromRGB(48, 48, 56),
+	Text = "No", TextColor3 = TXT, Font = FONTB, TextSize = 14,
+}, dlg)
+corner(noB, 8)
+btnClose.Activated:Connect(function() Confirm.Visible = true end)
+noB.Activated:Connect(function() Confirm.Visible = false end)
+yesB.Activated:Connect(function()
+	Confirm.Visible = false
+	cleanup()
+end)
 
 showTab("Profil")
