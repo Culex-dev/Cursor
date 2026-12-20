@@ -1160,87 +1160,6 @@ track(Players.PlayerRemoving:Connect(function(p)
 	task.defer(refreshAll)
 end))
 
--- Dropdown pilih pemain (daftar terbuka di bawah baris)
-local function dropdown(body, title, desc)
-	local wrap = mk("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1}, body)
-	mk("UIListLayout", {Padding = UDim.new(0, 4)}, wrap)
-	local f = item(wrap, title, desc)
-	f.LayoutOrder = 1
-	local btn = mk("TextButton", {
-		Size = UDim2.fromOffset(112, 28), Position = UDim2.new(1, -124, 0.5, -14), BackgroundColor3 = CARD,
-		Text = "--", TextColor3 = TXT, Font = FONTB, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left,
-		TextTruncate = Enum.TextTruncate.AtEnd, AutoButtonColor = false,
-	}, f)
-	corner(btn, 7)
-	mk("UIStroke", {Color = LINE}, btn)
-	mk("UIPadding", {PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 20)}, btn)
-	mk("TextLabel", {
-		Size = UDim2.fromOffset(18, 28), Position = UDim2.new(1, -18, 0, 0), BackgroundTransparency = 1,
-		Text = "▼", TextColor3 = MUT, Font = FONT, TextSize = 9,
-	}, btn)
-
-	local listF = mk("ScrollingFrame", {
-		Size = UDim2.new(1, 0, 0, 0), BackgroundColor3 = ROW, BorderSizePixel = 0, Visible = false, ScrollBarThickness = 2,
-		ScrollBarImageColor3 = ACC, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, LayoutOrder = 2,
-	}, wrap)
-	corner(listF, 8)
-	mk("UIStroke", {Color = LINE}, listF)
-	mk("UIListLayout", {Padding = UDim.new(0, 2)}, listF)
-	mk("UIPadding", {PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4)}, listF)
-
-	local api = {}
-	local selected
-	local open = false
-	local function setSel(p)
-		selected = p
-		btn.Text = p and p.DisplayName or "--"
-	end
-	local function rebuild()
-		for _, c in ipairs(listF:GetChildren()) do
-			if c:IsA("GuiObject") then c:Destroy() end
-		end
-		local ps = {}
-		for _, p in ipairs(Players:GetPlayers()) do
-			if p ~= LP then ps[#ps + 1] = p end
-		end
-		table.sort(ps, function(a, b) return string.lower(a.Name) < string.lower(b.Name) end)
-		if #ps == 0 then
-			mk("TextLabel", {
-				Size = UDim2.new(1, 0, 0, 28), BackgroundTransparency = 1, Text = "Tidak ada pemain lain",
-				TextColor3 = MUT, Font = FONT, TextSize = 12,
-			}, listF)
-		end
-		for _, p in ipairs(ps) do
-			local o = mk("TextButton", {
-				Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = (p == selected) and ACTIVE or CARD,
-				Text = p.DisplayName .. "  (@" .. p.Name .. ")", TextColor3 = (p == selected) and ACC or TXT,
-				Font = FONTB, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
-				AutoButtonColor = true,
-			}, listF)
-			corner(o, 6)
-			mk("UIPadding", {PaddingLeft = UDim.new(0, 8)}, o)
-			o.Activated:Connect(function()
-				setSel(p)
-				open = false
-				listF.Visible = false
-			end)
-		end
-		listF.Size = UDim2.new(1, 0, 0, math.clamp(math.max(#ps, 1) * 32 + 8, 40, 148))
-	end
-	btn.Activated:Connect(function()
-		open = not open
-		if open then rebuild() end
-		listF.Visible = open
-	end)
-	function api.Get() return selected end
-	function api.Set(p) setSel(p) end
-	refreshers[#refreshers + 1] = function()
-		if selected and not selected.Parent then setSel(nil) end
-		if open then rebuild() end
-	end
-	return api
-end
-
 ----------------------------------------------------------------
 -- Panel di tengah layar (di belakang menu, tampil saat menu di-minimize)
 ----------------------------------------------------------------
@@ -1556,6 +1475,7 @@ local pVisual  = newPage("Visual")
 
 -- Profil (meniru halaman Session User)
 do
+local function buildProfile()
 	local page = pProfil
 	local function esc(t) return (tostring(t):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")) end
 	local function rt(a, b) return '<font color="#8c92a0">' .. a .. '</font> <font color="#ffffff"><b>' .. esc(b) .. '</b></font>' end
@@ -1684,7 +1604,8 @@ do
 		fpsAcc, fpsN, tmr = 0, 0, 0
 	end))
 end
-
+buildProfile()
+end
 
 -- Player
 do
