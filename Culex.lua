@@ -707,7 +707,7 @@ local btnMin = mk("TextButton", {
 }, Top)
 local btnClose = mk("TextButton", {
 	Size = UDim2.fromOffset(32, 32), Position = UDim2.new(1, -38, 0, 2), BackgroundTransparency = 1,
-	Text = "✕", TextColor3 = MUT, Font = FONTB, TextSize = 14,
+	Text = "X", TextColor3 = MUT, Font = FONTB, TextSize = 14,
 }, Top)
 makeDraggable(Top, Main)
 
@@ -873,7 +873,7 @@ local function notify(title, text)
 	}, t)
 	local cb = mk("TextButton", {
 		Size = UDim2.fromOffset(28, 28), Position = UDim2.new(1, -32, 0, 4), BackgroundTransparency = 1,
-		Text = "✕", TextColor3 = MUT, Font = FONTB, TextSize = 12,
+		Text = "X", TextColor3 = MUT, Font = FONTB, TextSize = 12,
 	}, t)
 	cb.Activated:Connect(function() t:Destroy() end)
 	task.delay(2.5, function() if t.Parent then t:Destroy() end end)
@@ -1016,7 +1016,7 @@ local function panelShell(title)
 	}, bar)
 	local closeB = mk("TextButton", {
 		Size = UDim2.fromOffset(28, 28), Position = UDim2.new(1, -32, 0, 3), BackgroundTransparency = 1,
-		Text = "✕", TextColor3 = MUT, Font = FONTB, TextSize = 13,
+		Text = "X", TextColor3 = MUT, Font = FONTB, TextSize = 13,
 	}, bar)
 	makeDraggable(bar, panel)
 	local status = mk("TextLabel", {
@@ -1170,7 +1170,7 @@ local function positionPanel(body)
 			}, f)
 			corner(b, 6)
 			local x = mk("TextButton", {
-				Size = UDim2.fromOffset(34, 34), Position = UDim2.new(1, -34, 0, 0), BackgroundColor3 = P_RED, Text = "✕",
+				Size = UDim2.fromOffset(34, 34), Position = UDim2.new(1, -34, 0, 0), BackgroundColor3 = P_RED, Text = "X",
 				TextColor3 = Color3.new(1, 1, 1), Font = FONTB, TextSize = 13,
 			}, f)
 			corner(x, 6)
