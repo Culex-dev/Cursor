@@ -903,7 +903,9 @@ local function section(page, title)
 	local body = mk("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 2}, card)
 	mk("UIListLayout", {Padding = UDim.new(0, 6)}, body)
 	mk("UIPadding", {PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8)}, body)
-	local open = true
+	local open = false
+	body.Visible = false
+	chev.Text = "▶"
 	head.Activated:Connect(function()
 		open = not open
 		body.Visible = open
@@ -1306,6 +1308,7 @@ local pPlayer  = newPage("Player")
 local pFeature = newPage("Feature")
 local pTools   = newPage("Tools")
 local pVisual  = newPage("Visual")
+local pServer  = newPage("Server")
 
 -- Profil (meniru halaman Session User)
 do
@@ -1393,9 +1396,9 @@ local function buildProfile()
 	local logs = {
 		"[+] Player: WalkSpeed, Infinite Jump & Power Jump",
 		"[+] Feature: Fly, Fling, Noclip, Anti-Void & Anti-AFK",
-		"[+] Tools: Teleport, Spectator, Freecam, Posisi & Server Hop",
+		"[+] Tools: Spectator, Teleport, Posisi & Freecam",
 		"[+] Visual: ESP target, tracer, health, box & lighting",
-		"[+] Profil Session User & notifikasi",
+		"[+] Server: Rejoin, Server Hop & join/leave alerts",
 	}
 	local c4 = card(14 + 24 + 10 + 1 + 12 + 22 + 6 + #logs * 22 + 14)
 	lbl(c4, "Update Logs", 14, 12, 240, 22, 15, TXT, FONTB)
@@ -1519,16 +1522,6 @@ end
 do
 	local RED = Color3.fromRGB(205, 52, 62)
 
-	local tpc = section(pTools, "Teleport")
-	playerPanel(tpc, {
-		title = "TELEPORT", toggleTitle = "Toggle Teleport Mode", toggleDesc = "Show the player list, tap a player to teleport",
-		onPick = function(p)
-			teleportTo(p)
-			notify("Teleport", "Ke " .. p.Name)
-		end,
-		status = function() return "Tap a player to teleport" end,
-	})
-
 	local sp = section(pTools, "Spectator")
 	playerPanel(sp, {
 		title = "SPECTATOR", toggleTitle = "Toggle Spectator Mode", toggleDesc = "Show the spectator panel, tap a player to watch",
@@ -1542,13 +1535,26 @@ do
 		onClose = function() stopSpectate() end,
 	})
 
+	local tpc = section(pTools, "Teleport")
+	playerPanel(tpc, {
+		title = "TELEPORT", toggleTitle = "Toggle Teleport Mode", toggleDesc = "Show the player list, tap a player to teleport",
+		onPick = function(p)
+			teleportTo(p)
+			notify("Teleport", "Ke " .. p.Name)
+		end,
+		status = function() return "Tap a player to teleport" end,
+	})
+
 	local sv = section(pTools, "Saved Positions")
 	positionPanel(sv)
 
 	local fc = section(pTools, "Freecam")
 	freecamPanel(fc)
+end
 
-	local srv = section(pTools, "Server")
+-- Server
+do
+	local srv = section(pServer, "Server")
 	confirmBtn(srv, "Rejoin", "Rejoin this server (tap twice)", "Rejoin", rejoin)
 	confirmBtn(srv, "Server Hop", "Move to another public server (tap twice)", "Hop", serverHop)
 	toggle(srv, "Join / Leave Alerts", "Notify when players join or leave", function(v) jlOn = v end)
