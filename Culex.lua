@@ -711,35 +711,42 @@ local btnClose = mk("TextButton", {
 }, Top)
 makeDraggable(Top, Main)
 
--- Tombol buka menu: pil di tengah atas (geser lewat titik-titik di kiri, tap di sisi kanan untuk buka)
+-- Tombol buka menu: pil di tengah atas, di luar bar Roblox (geser lewat ikon panah di kiri, tap sisi kanan untuk buka)
 local Bubble = mk("Frame", {
-	Size = UDim2.fromOffset(150, 34), Position = UDim2.new(0.5, -75, 0, 6), BackgroundColor3 = BG, Visible = false,
-}, gui)
+	Size = UDim2.fromOffset(200, 44), Position = UDim2.new(0.5, -100, 0, 6), BackgroundColor3 = BG, Visible = false,
+}, lineGui)
 do
-	corner(Bubble, 12)
+	corner(Bubble, 14)
 	local st = mk("UIStroke", {Thickness = 2, Color = Color3.new(1, 1, 1)}, Bubble)
-	mk("UIGradient", {Color = ColorSequence.new(ACC, Color3.fromRGB(0, 220, 255))}, st)
+	mk("UIGradient", {Color = ColorSequence.new(ACC, Color3.fromRGB(170, 70, 255))}, st)
 	local handle = mk("TextButton", {
-		Size = UDim2.fromOffset(32, 34), BackgroundTransparency = 1, Text = "", AutoButtonColor = false,
+		Size = UDim2.fromOffset(44, 44), BackgroundTransparency = 1, Text = "", AutoButtonColor = false,
 	}, Bubble)
-	for r = 0, 2 do
-		for c = 0, 1 do
-			local d = mk("Frame", {
-				Size = UDim2.fromOffset(3, 3), Position = UDim2.fromOffset(10 + c * 8, 9 + r * 8),
-				BackgroundColor3 = MUT, BorderSizePixel = 0,
-			}, handle)
-			corner(d, 2)
-		end
+	-- ikon geser: tanda plus dengan ujung belah ketupat
+	local function bar(w, h)
+		local f = mk("Frame", {
+			Size = UDim2.fromOffset(w, h), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(22, 22),
+			BackgroundColor3 = MUT, BorderSizePixel = 0,
+		}, handle)
+		corner(f, 1)
+	end
+	bar(18, 2)
+	bar(2, 18)
+	for _, p in ipairs({{22, 9}, {22, 35}, {9, 22}, {35, 22}}) do
+		mk("Frame", {
+			Size = UDim2.fromOffset(5, 5), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(p[1], p[2]),
+			BackgroundColor3 = MUT, BorderSizePixel = 0, Rotation = 45,
+		}, handle)
 	end
 	makeDraggable(handle, Bubble)
-	mk("Frame", {Size = UDim2.fromOffset(1, 20), Position = UDim2.fromOffset(33, 7), BackgroundColor3 = LINE, BorderSizePixel = 0}, Bubble)
-	makeLogo(Bubble, 22, UDim2.fromOffset(40, 6))
+	mk("Frame", {Size = UDim2.fromOffset(1, 26), Position = UDim2.fromOffset(44, 9), BackgroundColor3 = LINE, BorderSizePixel = 0}, Bubble)
+	makeLogo(Bubble, 26, UDim2.fromOffset(54, 9))
 	mk("TextLabel", {
-		Size = UDim2.new(1, -72, 1, 0), Position = UDim2.fromOffset(68, 0), BackgroundTransparency = 1,
-		Text = "CULEX", TextColor3 = ACC, Font = FONTB, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left,
+		Size = UDim2.new(1, -92, 1, 0), Position = UDim2.fromOffset(90, 0), BackgroundTransparency = 1,
+		Text = "CULEX", TextColor3 = TXT, Font = FONTB, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Left,
 	}, Bubble)
 	local openB = mk("TextButton", {
-		Size = UDim2.new(1, -34, 1, 0), Position = UDim2.fromOffset(34, 0), BackgroundTransparency = 1, Text = "",
+		Size = UDim2.new(1, -44, 1, 0), Position = UDim2.fromOffset(44, 0), BackgroundTransparency = 1, Text = "",
 		AutoButtonColor = false, ZIndex = 2,
 	}, Bubble)
 	openB.Activated:Connect(function()
