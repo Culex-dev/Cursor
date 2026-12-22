@@ -662,8 +662,8 @@ end
 -- UI: jendela utama
 ----------------------------------------------------------------
 local vp = (Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize) or Vector2.new(800, 400)
-local winW = math.clamp(math.floor(vp.X * 0.66), 380, 560)
-local winH = math.clamp(math.floor(vp.Y * 0.80), 230, 320)
+local winW = math.clamp(math.floor(vp.X * 0.74), 420, 640)
+local winH = math.clamp(math.floor(vp.Y * 0.84), 240, 340)
 
 local Main = mk("Frame", {
 	Size = UDim2.fromOffset(winW, winH), Position = UDim2.new(0.5, -winW / 2, 0.5, -winH / 2),
@@ -711,30 +711,48 @@ local btnClose = mk("TextButton", {
 }, Top)
 makeDraggable(Top, Main)
 
--- Bulatan logo saat menu diminimize
-local Bubble = mk("ImageButton", {
-	Size = UDim2.fromOffset(46, 46), Position = UDim2.new(0.5, -23, 0, 6),
-	BackgroundTransparency = logoAsset and 1 or 0, BackgroundColor3 = BG, Image = logoAsset or "",
-	Visible = false, AutoButtonColor = false,
+-- Tombol buka menu: pil di tengah atas (geser lewat titik-titik di kiri, tap di sisi kanan untuk buka)
+local Bubble = mk("Frame", {
+	Size = UDim2.fromOffset(150, 34), Position = UDim2.new(0.5, -75, 0, 6), BackgroundColor3 = BG, Visible = false,
 }, gui)
-if not logoAsset then
-	corner(Bubble, 23)
-	mk("UIStroke", {Color = ACC, Thickness = 2}, Bubble)
-	mk("TextLabel", {
-		Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = "C", TextColor3 = ACC, Font = FONTB, TextSize = 22,
+do
+	corner(Bubble, 12)
+	local st = mk("UIStroke", {Thickness = 2, Color = Color3.new(1, 1, 1)}, Bubble)
+	mk("UIGradient", {Color = ColorSequence.new(ACC, Color3.fromRGB(0, 220, 255))}, st)
+	local handle = mk("TextButton", {
+		Size = UDim2.fromOffset(32, 34), BackgroundTransparency = 1, Text = "", AutoButtonColor = false,
 	}, Bubble)
+	for r = 0, 2 do
+		for c = 0, 1 do
+			local d = mk("Frame", {
+				Size = UDim2.fromOffset(3, 3), Position = UDim2.fromOffset(10 + c * 8, 9 + r * 8),
+				BackgroundColor3 = MUT, BorderSizePixel = 0,
+			}, handle)
+			corner(d, 2)
+		end
+	end
+	makeDraggable(handle, Bubble)
+	mk("Frame", {Size = UDim2.fromOffset(1, 20), Position = UDim2.fromOffset(33, 7), BackgroundColor3 = LINE, BorderSizePixel = 0}, Bubble)
+	makeLogo(Bubble, 22, UDim2.fromOffset(40, 6))
+	mk("TextLabel", {
+		Size = UDim2.new(1, -72, 1, 0), Position = UDim2.fromOffset(68, 0), BackgroundTransparency = 1,
+		Text = "CULEX", TextColor3 = ACC, Font = FONTB, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left,
+	}, Bubble)
+	local openB = mk("TextButton", {
+		Size = UDim2.new(1, -34, 1, 0), Position = UDim2.fromOffset(34, 0), BackgroundTransparency = 1, Text = "",
+		AutoButtonColor = false, ZIndex = 2,
+	}, Bubble)
+	openB.Activated:Connect(function()
+		Main.Visible = true
+		Bubble.Visible = false
+	end)
 end
-local bubbleDragged = makeDraggable(Bubble, Bubble)
-Bubble.Activated:Connect(function()
-	if bubbleDragged() then return end
-	Main.Visible = true; Bubble.Visible = false
-end)
 btnMin.Activated:Connect(function() Main.Visible = false; Bubble.Visible = true end)
 
 local Body = mk("Frame", {Size = UDim2.new(1, 0, 1, -36), Position = UDim2.fromOffset(0, 36), BackgroundTransparency = 1}, Main)
 
 -- Sidebar
-local SIDE_W = 0.27
+local SIDE_W = 0.24
 local Side = mk("Frame", {Size = UDim2.new(SIDE_W, 0, 1, 0), BackgroundColor3 = BG, BorderSizePixel = 0}, Body)
 mk("Frame", {Size = UDim2.new(0, 1, 1, 0), Position = UDim2.new(1, -1, 0, 0), BackgroundColor3 = LINE, BorderSizePixel = 0}, Side)
 
@@ -889,20 +907,20 @@ local function section(page, title)
 	corner(card, 10)
 	mk("UIStroke", {Color = LINE}, card)
 	mk("UIListLayout", {}, card)
-	local head = mk("TextButton", {Size = UDim2.new(1, 0, 0, 38), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, LayoutOrder = 1}, card)
-	local dot = mk("Frame", {Size = UDim2.fromOffset(3, 14), Position = UDim2.fromOffset(12, 12), BackgroundColor3 = ACC, BorderSizePixel = 0}, head)
+	local head = mk("TextButton", {Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, LayoutOrder = 1}, card)
+	local dot = mk("Frame", {Size = UDim2.fromOffset(3, 14), Position = UDim2.fromOffset(12, 10), BackgroundColor3 = ACC, BorderSizePixel = 0}, head)
 	corner(dot, 2)
 	mk("TextLabel", {
 		Size = UDim2.new(1, -60, 1, 0), Position = UDim2.fromOffset(24, 0), BackgroundTransparency = 1, Text = title,
 		TextColor3 = TXT, Font = FONTB, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left,
 	}, head)
 	local chev = mk("TextLabel", {
-		Size = UDim2.fromOffset(24, 38), Position = UDim2.new(1, -30, 0, 0), BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(24, 34), Position = UDim2.new(1, -30, 0, 0), BackgroundTransparency = 1,
 		Text = "▼", TextColor3 = MUT, Font = FONT, TextSize = 10,
 	}, head)
 	local body = mk("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 2}, card)
-	mk("UIListLayout", {Padding = UDim.new(0, 6)}, body)
-	mk("UIPadding", {PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8)}, body)
+	mk("UIListLayout", {Padding = UDim.new(0, 5)}, body)
+	mk("UIPadding", {PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6)}, body)
 	local open = false
 	body.Visible = false
 	chev.Text = "▶"
@@ -915,17 +933,21 @@ local function section(page, title)
 end
 
 -- Baris dasar: judul + deskripsi. Mengembalikan (frame, labelDeskripsi)
+-- COMPACT = true: baris satu garis tanpa deskripsi (lebih banyak baris terlihat). Ubah ke false untuk menampilkan deskripsi.
+local COMPACT = true
+
 local function item(body, title, desc)
-	local f = mk("Frame", {Size = UDim2.new(1, 0, 0, desc and 54 or 40), BackgroundColor3 = ROW, BorderSizePixel = 0}, body)
+	local showDesc = desc and not COMPACT
+	local f = mk("Frame", {Size = UDim2.new(1, 0, 0, showDesc and 54 or 38), BackgroundColor3 = ROW, BorderSizePixel = 0}, body)
 	corner(f, 8)
 	mk("UIStroke", {Color = LINE}, f)
 	mk("TextLabel", {
-		Size = UDim2.new(1, -124, 0, 18), Position = UDim2.fromOffset(12, desc and 8 or 11), BackgroundTransparency = 1,
+		Size = UDim2.new(1, -124, 0, 18), Position = UDim2.fromOffset(12, showDesc and 8 or 10), BackgroundTransparency = 1,
 		Text = title, TextColor3 = TXT, Font = FONTB, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, f)
 	local d
-	if desc then
+	if showDesc then
 		d = mk("TextLabel", {
 			Size = UDim2.new(1, -124, 0, 24), Position = UDim2.fromOffset(12, 27), BackgroundTransparency = 1, Text = desc,
 			TextColor3 = MUT, Font = FONT, TextSize = 11, TextWrapped = true,
