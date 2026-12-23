@@ -560,6 +560,110 @@ local function startFreecam()
 end
 
 ----------------------------------------------------------------
+-- FITUR: Invisible (diadaptasi dari Infinite Yield, kredit AmokahFox)
+----------------------------------------------------------------
+local invisOn = false
+local invisStopped -- diisi UI, dipanggil saat invisible berhenti sendiri
+local startInvisible, stopInvisible
+do
+	local st -- {char, clone, fix, died}
+
+	local function toggleAnimate(c)
+		local a = c and c:FindFirstChild("Animate")
+		if a then
+			a.Disabled = true
+			a.Disabled = false
+		end
+	end
+	local function fixCam(hh)
+		local cam = Workspace.CurrentCamera
+		if cam and hh then
+			cam.CameraSubject = hh
+			cam.CameraType = Enum.CameraType.Custom
+		end
+	end
+
+	-- Kembali terlihat di posisi terakhir
+	function stopInvisible()
+		if not st then return end
+		local s0 = st
+		st = nil
+		invisOn = false
+		if s0.fix then s0.fix:Disconnect() end
+		if s0.died then s0.died:Disconnect() end
+		pcall(function()
+			local cr, orr = root(s0.clone), root(s0.char)
+			if cr and orr then orr.CFrame = cr.CFrame end
+			if s0.clone then s0.clone:Destroy() end
+			LP.Character = s0.char
+			s0.char.Parent = Workspace
+			toggleAnimate(s0.char)
+			fixCam(s0.char:FindFirstChildOfClass("Humanoid"))
+		end)
+	end
+
+	-- Karakter palsu mati / jatuh ke void: respawn normal
+	local function respawnFromInvis()
+		if not st then return end
+		local s0 = st
+		st = nil
+		invisOn = false
+		if s0.fix then s0.fix:Disconnect() end
+		if s0.died then s0.died:Disconnect() end
+		pcall(function()
+			LP.Character = s0.char
+			task.wait()
+			s0.char.Parent = Workspace
+			local h0 = s0.char:FindFirstChildWhichIsA("Humanoid")
+			if h0 then h0:Destroy() end
+			if s0.clone then s0.clone:Destroy() end
+		end)
+		if invisStopped then invisStopped() end
+	end
+
+	function startInvisible()
+		if st then return true end
+		local char = LP.Character
+		local r = char and root(char)
+		local cam = Workspace.CurrentCamera
+		if not (char and r and cam and char:FindFirstChildOfClass("Humanoid")) then return false end
+		char.Archivable = true
+		local clone = char:Clone()
+		clone.Name = ""
+		clone.Parent = Lighting
+		for _, v in ipairs(clone:GetDescendants()) do
+			if v:IsA("BasePart") then
+				v.Transparency = (v.Name == "HumanoidRootPart") and 1 or 0.5
+			end
+		end
+		local void = Workspace.FallenPartsDestroyHeight
+		local me = {char = char, clone = clone}
+		st = me
+		invisOn = true
+		me.fix = RS.Stepped:Connect(function()
+			local cr = root(clone)
+			if cr and cr.Position.Y <= void + 5 then respawnFromInvis() end
+		end)
+		local cf1 = r.CFrame
+		char:MoveTo(Vector3.new(0, math.pi * 1000000, 0))
+		cam.CameraType = Enum.CameraType.Scriptable
+		task.wait(0.2)
+		cam.CameraType = Enum.CameraType.Custom
+		if st ~= me then return false end
+		char.Parent = Lighting
+		clone.Parent = Workspace
+		local cr = root(clone)
+		if cr then cr.CFrame = cf1 end
+		LP.Character = clone
+		local hh = clone:FindFirstChildOfClass("Humanoid")
+		fixCam(hh)
+		toggleAnimate(clone)
+		if hh then me.died = hh.Died:Connect(respawnFromInvis) end
+		return true
+	end
+end
+
+----------------------------------------------------------------
 -- FITUR: Fullbright, No Fog, Day, Night
 ----------------------------------------------------------------
 local fbOn, nfOn = false, false
@@ -1337,6 +1441,7 @@ local pPlayer  = newPage("Player")
 local pFeature = newPage("Feature")
 local pTools   = newPage("Tools")
 local pVisual  = newPage("Visual")
+local pInvis   = newPage("Invisible")
 local pServer  = newPage("Server")
 
 -- Profil (meniru halaman Session User)
@@ -1428,6 +1533,7 @@ local function buildProfile()
 		"[+] Tools: Spectator, Teleport, Posisi & Freecam",
 		"[+] Visual: ESP target, tracer, health, box & lighting",
 		"[+] Server: Rejoin, Server Hop & join/leave alerts",
+		"[+] Invisible (dari Infinite Yield)",
 	}
 	local c4 = card(14 + 24 + 10 + 1 + 12 + 22 + 6 + #logs * 22 + 14)
 	lbl(c4, "Update Logs", 14, 12, 240, 22, 15, TXT, FONTB)
@@ -1581,6 +1687,29 @@ do
 	freecamPanel(fc)
 end
 
+-- Invisible
+do
+	local inv = section(pInvis, "Invisible")
+	local invApi
+	invApi = toggle(inv, "Invisible", "Hide your character from other players", function(v)
+		if v then
+			task.spawn(function()
+				local ok, res = pcall(startInvisible)
+				if not (ok and res) then
+					invApi.Set(false, true)
+					notify("Invisible", "Gagal mengaktifkan, coba lagi")
+				end
+			end)
+		else
+			stopInvisible()
+		end
+	end)
+	invisStopped = function()
+		invApi.Set(false, true)
+		notify("Invisible", "Berhenti (karakter mati atau jatuh ke void)")
+	end
+end
+
 -- Server
 do
 	local srv = section(pServer, "Server")
@@ -1633,6 +1762,7 @@ end
 -- Tutup & cleanup
 ----------------------------------------------------------------
 local function cleanup()
+	pcall(stopInvisible)
 	local wasWs, wasPj = wsOn, pjOn
 	wsOn, ijOn, pjOn, espOn, vfOn, flyOn = false, false, false, false, false, false
 	local h0 = hum()
