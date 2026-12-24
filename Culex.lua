@@ -1696,24 +1696,59 @@ end
 -- Invisible
 do
 	local inv = section(pInvis, "Invisible")
-	local invApi
-	invApi = toggle(inv, "Invisible", "Hide your character from other players", function(v)
+	local invApi, sh, btn
+	local busy = false
+
+	local function restyle()
+		if btn then
+			btn.Text = invisOn and "Invisible: ON (tap to turn off)" or "Invisible: OFF (tap to turn on)"
+			btn.BackgroundColor3 = invisOn and P_GREEN or P_GRAY
+		end
+		if sh then sh.status.Text = invisOn and "Status: Invisible" or "Status: Visible" end
+	end
+
+	local function setInvis(v)
+		if busy then return end
 		if v then
+			busy = true
 			task.spawn(function()
 				local ok, res = pcall(startInvisible)
-				if not (ok and res) then
+				if ok and res then
+					invApi.Set(true, true)
+					if Workspace.StreamingEnabled then
+						notify("Invisible", "Mode streaming: bersembunyi di dekat sini")
+					end
+				else
 					invApi.Set(false, true)
 					notify("Invisible", "Gagal mengaktifkan, coba lagi")
-				elseif Workspace.StreamingEnabled then
-					notify("Invisible", "Mode streaming: bersembunyi di dekat sini")
 				end
+				busy = false
+				restyle()
 			end)
 		else
 			stopInvisible()
+			invApi.Set(false, true)
 		end
-	end)
+		restyle()
+	end
+
+	-- Toggle langsung di menu
+	invApi = toggle(inv, "Invisible", "Hide your character from other players", function(v) setInvis(v) end)
+
+	-- Panel cepat (muncul di tengah layar saat menu di-minimize)
+	sh = panelShell("INVISIBLE")
+	local function rebuild()
+		sh.clear()
+		btn = sh.row("", 1)
+		btn.Activated:Connect(function() setInvis(not invisOn) end)
+		restyle()
+	end
+	sh.every(restyle)
+	sh.bind(inv, "Toggle Invisible Mode", "Quick on/off button, no need to open the menu", rebuild)
+
 	invisStopped = function()
 		invApi.Set(false, true)
+		restyle()
 		notify("Invisible", "Berhenti (karakter mati atau jatuh ke void)")
 	end
 end
