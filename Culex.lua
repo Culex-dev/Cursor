@@ -186,57 +186,10 @@ local function startFly()
 end
 
 ----------------------------------------------------------------
--- FITUR: Fling
+-- FITUR: Walk Fling (deklarasi; isi di bawah setelah Noclip)
 ----------------------------------------------------------------
-local flingOn, flingBAV, flingNoclip = false, nil, nil
-local function stopFling()
-	flingOn = false
-	if flingNoclip then flingNoclip:Disconnect() flingNoclip = nil end
-	if flingBAV then flingBAV:Destroy() flingBAV = nil end
-	local c = char()
-	if c then
-		for _, p in ipairs(c:GetDescendants()) do
-			if p:IsA("BasePart") then
-				p.CustomPhysicalProperties = nil
-				p.Massless = false
-				p.AssemblyLinearVelocity = Vector3.zero
-				p.AssemblyAngularVelocity = Vector3.zero
-			end
-		end
-	end
-end
-local function startFling()
-	stopFling()
-	local c, r = char(), root()
-	if not (c and r) then return end
-	flingOn = true
-	for _, p in ipairs(c:GetDescendants()) do
-		if p:IsA("BasePart") then
-			p.CustomPhysicalProperties = PhysicalProperties.new(100, 0.3, 0.5)
-			p.Massless = true
-		end
-	end
-	flingNoclip = RS.Stepped:Connect(function()
-		local cc = char()
-		if cc then
-			for _, p in ipairs(cc:GetDescendants()) do
-				if p:IsA("BasePart") then p.CanCollide = false end
-			end
-		end
-	end)
-	local bav = mk("BodyAngularVelocity", {
-		MaxTorque = Vector3.new(0, math.huge, 0), P = math.huge, AngularVelocity = Vector3.new(0, 99999, 0),
-	}, r)
-	flingBAV = bav
-	task.spawn(function()
-		while flingOn and bav.Parent do
-			bav.AngularVelocity = Vector3.new(0, 99999, 0)
-			task.wait(0.2)
-			bav.AngularVelocity = Vector3.zero
-			task.wait(0.1)
-		end
-	end)
-end
+local flingOn = false
+local startFling, stopFling
 
 ----------------------------------------------------------------
 -- FITUR: Vehicle Fly
@@ -300,6 +253,53 @@ local function stopNoclip()
 		if p.Parent then p.CanCollide = true end
 	end
 	npTouched = {}
+end
+
+----------------------------------------------------------------
+-- FITUR: Walk Fling (diadaptasi dari Infinite Yield: fling tanpa berputar)
+----------------------------------------------------------------
+do
+	local flingTok = 0
+	local flingNp = false
+
+	function stopFling()
+		flingOn = false
+		flingTok = flingTok + 1
+		if flingNp then
+			flingNp = false
+			stopNoclip()
+		end
+	end
+
+	function startFling()
+		stopFling()
+		flingOn = true
+		flingTok = flingTok + 1
+		local my = flingTok
+		if not npOn then
+			npOn = true
+			flingNp = true
+		end
+		task.spawn(function()
+			local movel = 0.1
+			while flingOn and my == flingTok do
+				RS.Heartbeat:Wait()
+				local c = LP.Character
+				local r = c and root(c)
+				if c and c.Parent and r and r.Parent then
+					local vel = r.AssemblyLinearVelocity
+					r.AssemblyLinearVelocity = vel * 10000 + Vector3.new(0, 10000, 0)
+					RS.RenderStepped:Wait()
+					if c.Parent and r.Parent then r.AssemblyLinearVelocity = vel end
+					RS.Stepped:Wait()
+					if c.Parent and r.Parent then
+						r.AssemblyLinearVelocity = vel + Vector3.new(0, movel, 0)
+						movel = -movel
+					end
+				end
+			end
+		end)
+	end
 end
 
 track(LP.CharacterAdded:Connect(function()
@@ -645,7 +645,13 @@ do
 			if cr and cr.Position.Y <= void + 5 then respawnFromInvis() end
 		end)
 		local cf1 = r.CFrame
-		char:MoveTo(Vector3.new(0, math.pi * 1000000, 0))
+		if Workspace.StreamingEnabled then
+			-- game streaming: sembunyi di atas tapi masih di dalam radius streaming (agar tidak "Gameplay Paused")
+			local up = math.clamp(Workspace.StreamingTargetRadius * 0.6, 300, 1200)
+			char:MoveTo(cf1.Position + Vector3.new(0, up, 0))
+		else
+			char:MoveTo(Vector3.new(0, math.pi * 1000000, 0))
+		end
 		cam.CameraType = Enum.CameraType.Scriptable
 		task.wait(0.2)
 		cam.CameraType = Enum.CameraType.Custom
@@ -1529,7 +1535,7 @@ local function buildProfile()
 	-- Kartu 4: update logs
 	local logs = {
 		"[+] Player: WalkSpeed, Infinite Jump & Power Jump",
-		"[+] Feature: Fly, Fling, Noclip, Anti-Void & Anti-AFK",
+		"[+] Feature: Fly, Walk Fling, Noclip, Anti-Void & Anti-AFK",
 		"[+] Tools: Spectator, Teleport, Posisi & Freecam",
 		"[+] Visual: ESP target, tracer, health, box & lighting",
 		"[+] Server: Rejoin, Server Hop & join/leave alerts",
@@ -1641,7 +1647,7 @@ do
 	toggle(mv, "Noclip", "Pass through walls and other solid objects", function(v)
 		if v then npOn = true else stopNoclip() end
 	end)
-	toggle(mv, "Fling", "Spin to fling players you touch (turn off when done)", function(v)
+	toggle(mv, "Walk Fling", "Fling players you touch while walking, no spinning", function(v)
 		if v then startFling() else stopFling() end
 	end)
 
@@ -1698,6 +1704,8 @@ do
 				if not (ok and res) then
 					invApi.Set(false, true)
 					notify("Invisible", "Gagal mengaktifkan, coba lagi")
+				elseif Workspace.StreamingEnabled then
+					notify("Invisible", "Mode streaming: bersembunyi di dekat sini")
 				end
 			end)
 		else
