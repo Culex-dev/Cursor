@@ -1693,19 +1693,41 @@ do
 	freecamPanel(fc)
 end
 
--- Invisible
+-- Invisible (satu mode toggle: kotak kecil ON / STOP)
 do
 	local inv = section(pInvis, "Invisible")
-	local invApi, sh, btn
-	local busy = false
+	local modeOn, busy = false, false
+
+	-- Kotak kecil: tulisan "Invisible" di kiri, tombol ON (biru) / STOP (merah) di kanan
+	local box = mk("Frame", {
+		Size = UDim2.fromOffset(190, 40), Position = UDim2.new(0.5, -95, 0, 18), BackgroundColor3 = BG,
+		BorderSizePixel = 0, Visible = false,
+	}, gui)
+	corner(box, 10)
+	mk("UIStroke", {Color = ACC, Thickness = 1.5}, box)
+	local handle = mk("TextButton", {
+		Size = UDim2.new(1, -90, 1, 0), BackgroundTransparency = 1, Text = "Invisible", TextColor3 = TXT,
+		Font = FONTB, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, AutoButtonColor = false,
+	}, box)
+	mk("UIPadding", {PaddingLeft = UDim.new(0, 14)}, handle)
+	makeDraggable(handle, box)
+	local btn = mk("TextButton", {
+		Size = UDim2.fromOffset(72, 28), Position = UDim2.new(1, -80, 0.5, -14), BackgroundColor3 = ACC,
+		Text = "ON", TextColor3 = Color3.new(1, 1, 1), Font = FONTB, TextSize = 13,
+	}, box)
+	corner(btn, 8)
 
 	local function restyle()
-		if btn then
-			btn.Text = invisOn and "Invisible: ON (tap to turn off)" or "Invisible: OFF (tap to turn on)"
-			btn.BackgroundColor3 = invisOn and P_GREEN or P_GRAY
+		if invisOn then
+			btn.Text = "STOP"
+			btn.BackgroundColor3 = P_RED
+		else
+			btn.Text = "ON"
+			btn.BackgroundColor3 = ACC
 		end
-		if sh then sh.status.Text = invisOn and "Status: Invisible" or "Status: Visible" end
 	end
+	local function applyVis() box.Visible = modeOn and not Main.Visible end
+	track(Main:GetPropertyChangedSignal("Visible"):Connect(applyVis))
 
 	local function setInvis(v)
 		if busy then return end
@@ -1714,12 +1736,10 @@ do
 			task.spawn(function()
 				local ok, res = pcall(startInvisible)
 				if ok and res then
-					invApi.Set(true, true)
 					if Workspace.StreamingEnabled then
 						notify("Invisible", "Mode streaming: bersembunyi di dekat sini")
 					end
 				else
-					invApi.Set(false, true)
 					notify("Invisible", "Gagal mengaktifkan, coba lagi")
 				end
 				busy = false
@@ -1727,27 +1747,19 @@ do
 			end)
 		else
 			stopInvisible()
-			invApi.Set(false, true)
 		end
 		restyle()
 	end
+	btn.Activated:Connect(function() setInvis(not invisOn) end)
 
-	-- Toggle langsung di menu
-	invApi = toggle(inv, "Invisible", "Hide your character from other players", function(v) setInvis(v) end)
-
-	-- Panel cepat (muncul di tengah layar saat menu di-minimize)
-	sh = panelShell("INVISIBLE")
-	local function rebuild()
-		sh.clear()
-		btn = sh.row("", 1)
-		btn.Activated:Connect(function() setInvis(not invisOn) end)
+	toggle(inv, "Toggle Invisible Mode", "Quick ON / STOP box, no need to open the menu", function(v)
+		modeOn = v
+		applyVis()
+		if not v and invisOn then stopInvisible() end
 		restyle()
-	end
-	sh.every(restyle)
-	sh.bind(inv, "Toggle Invisible Mode", "Quick on/off button, no need to open the menu", rebuild)
+	end)
 
 	invisStopped = function()
-		invApi.Set(false, true)
 		restyle()
 		notify("Invisible", "Berhenti (karakter mati atau jatuh ke void)")
 	end
