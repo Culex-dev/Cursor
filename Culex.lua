@@ -1103,17 +1103,14 @@ local function item(body, title, desc)
 	return f, d
 end
 
--- Slider neon: ON = biru menyala, OFF = transparan. Tombol hitam transparan dengan ring biru tua. Bisa di-tap atau digeser.
+-- Slider: ON = garis luar biru tua, OFF = garis abu gelap. Bagian dalam transparan, tombol hitam dengan ring biru tua. Bisa di-tap atau digeser.
 local function makeSwitch(parent, pos, onRequest)
 	local sw = mk("TextButton", {
-		Size = UDim2.fromOffset(48, 24), Position = pos, BackgroundColor3 = ACC, BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(48, 24), Position = pos, BackgroundTransparency = 1,
 		Text = "", AutoButtonColor = false,
 	}, parent)
 	corner(sw, 12)
 	local line = mk("UIStroke", {Color = Color3.fromRGB(62, 72, 88), Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, sw)
-	local halo = mk("Frame", {Size = UDim2.new(1, 4, 1, 4), Position = UDim2.fromOffset(-2, -2), BackgroundTransparency = 1}, sw)
-	corner(halo, 14)
-	local glow = mk("UIStroke", {Color = ACC, Thickness = 3, Transparency = 1}, halo)
 	local knob = mk("Frame", {
 		Size = UDim2.fromOffset(18, 18), Position = UDim2.fromOffset(3, 3), BackgroundColor3 = BG, BackgroundTransparency = 0.25,
 		BorderSizePixel = 0,
@@ -1125,9 +1122,7 @@ local function makeSwitch(parent, pos, onRequest)
 	local info = TweenInfo.new(0.15)
 	local function paint(v)
 		state = v
-		TweenService:Create(sw, info, {BackgroundTransparency = v and 0.6 or 1}):Play()
-		TweenService:Create(line, info, {Color = v and ACC or Color3.fromRGB(62, 72, 88)}):Play()
-		TweenService:Create(glow, info, {Transparency = v and 0.65 or 1}):Play()
+		TweenService:Create(line, info, {Color = v and Color3.fromRGB(22, 92, 180) or Color3.fromRGB(62, 72, 88)}):Play()
 		TweenService:Create(knob, info, {Position = UDim2.fromOffset(v and 27 or 3, 3)}):Play()
 	end
 	sw.InputBegan:Connect(function(i)
