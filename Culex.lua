@@ -582,6 +582,32 @@ do
 		end
 	end
 
+	-- Jaga tombol/UI milik game: ganti karakter bisa bikin UI ke-reset atau disembunyikan
+	local held = {} -- gui yang ResetOnSpawn-nya dimatikan sementara
+	local function releaseGui()
+		for g in pairs(held) do pcall(function() g.ResetOnSpawn = true end) end
+		held = {}
+	end
+	local function keepGui()
+		local pg = LP:FindFirstChildOfClass("PlayerGui")
+		if not pg then return end
+		local shown = {}
+		for _, g in ipairs(pg:GetDescendants()) do
+			if g:IsA("LayerCollector") then
+				if g.ResetOnSpawn then held[g] = true g.ResetOnSpawn = false end
+				if g.Enabled then shown[g] = "Enabled" end
+			elseif g:IsA("GuiObject") and g.Visible then
+				shown[g] = "Visible"
+			end
+		end
+		local function restore()
+			for g, prop in pairs(shown) do
+				pcall(function() if g.Parent and not g[prop] then g[prop] = true end end)
+			end
+		end
+		for _, t in ipairs({0.1, 0.5, 1.5}) do task.delay(t, restore) end
+	end
+
 	-- Kembali terlihat di posisi terakhir
 	function stopInvisible()
 		if not st then return end
@@ -590,6 +616,8 @@ do
 		invisOn = false
 		if s0.fix then s0.fix:Disconnect() end
 		if s0.died then s0.died:Disconnect() end
+		keepGui()
+		task.delay(2, function() if not st then releaseGui() end end)
 		pcall(function()
 			local cr, orr = root(s0.clone), root(s0.char)
 			if cr and orr then orr.CFrame = cr.CFrame end
@@ -617,6 +645,7 @@ do
 			if h0 then h0:Destroy() end
 			if s0.clone then s0.clone:Destroy() end
 		end)
+		releaseGui() -- mati: biarkan UI reset normal saat respawn
 		if invisStopped then invisStopped() end
 	end
 
@@ -643,6 +672,7 @@ do
 			local cr = root(clone)
 			if cr and cr.Position.Y <= void + 5 then respawnFromInvis() end
 		end)
+		keepGui()
 		local cf1 = r.CFrame
 		if Workspace.StreamingEnabled then
 			-- game streaming: sembunyi di atas tapi masih di dalam radius streaming (agar tidak "Gameplay Paused")
