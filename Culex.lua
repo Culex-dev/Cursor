@@ -55,7 +55,6 @@ local LINE   = Color3.fromRGB(38, 38, 46)
 local ACTIVE = Color3.fromRGB(30, 30, 37)
 local TXT    = Color3.fromRGB(235, 238, 245)
 local MUT    = Color3.fromRGB(140, 146, 160)
-local OFFC   = Color3.fromRGB(60, 60, 70)
 local FONT   = Enum.Font.GothamMedium
 local FONTB  = Enum.Font.GothamBold
 
@@ -1074,26 +1073,70 @@ local function item(body, title, desc)
 	return f, d
 end
 
+-- Slider neon: ON = biru menyala, OFF = transparan. Tombol hitam transparan dengan ring biru tua. Bisa di-tap atau digeser.
+local function makeSwitch(parent, pos, onRequest)
+	local sw = mk("TextButton", {
+		Size = UDim2.fromOffset(48, 24), Position = pos, BackgroundColor3 = ACC, BackgroundTransparency = 1,
+		Text = "", AutoButtonColor = false,
+	}, parent)
+	corner(sw, 12)
+	local line = mk("UIStroke", {Color = Color3.fromRGB(62, 72, 88), Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, sw)
+	local halo = mk("Frame", {Size = UDim2.new(1, 4, 1, 4), Position = UDim2.fromOffset(-2, -2), BackgroundTransparency = 1}, sw)
+	corner(halo, 14)
+	local glow = mk("UIStroke", {Color = ACC, Thickness = 3, Transparency = 1}, halo)
+	local knob = mk("Frame", {
+		Size = UDim2.fromOffset(18, 18), Position = UDim2.fromOffset(3, 3), BackgroundColor3 = BG, BackgroundTransparency = 0.25,
+		BorderSizePixel = 0,
+	}, sw)
+	corner(knob, 9)
+	mk("UIStroke", {Color = Color3.fromRGB(22, 92, 180), Thickness = 1.5}, knob)
+
+	local state, startPos, swiped = false, nil, false
+	local info = TweenInfo.new(0.15)
+	local function paint(v)
+		state = v
+		TweenService:Create(sw, info, {BackgroundTransparency = v and 0.6 or 1}):Play()
+		TweenService:Create(line, info, {Color = v and ACC or Color3.fromRGB(62, 72, 88)}):Play()
+		TweenService:Create(glow, info, {Transparency = v and 0.65 or 1}):Play()
+		TweenService:Create(knob, info, {Position = UDim2.fromOffset(v and 27 or 3, 3)}):Play()
+	end
+	sw.InputBegan:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+			startPos, swiped = i.Position, false
+		end
+	end)
+	sw.InputChanged:Connect(function(i)
+		if not startPos or swiped then return end
+		if i.UserInputType ~= Enum.UserInputType.MouseMovement and i.UserInputType ~= Enum.UserInputType.Touch then return end
+		local d = i.Position - startPos
+		if math.abs(d.X) > 10 and math.abs(d.X) > math.abs(d.Y) then
+			swiped = true
+			local want = d.X > 0
+			if want ~= state then onRequest(want) end
+		end
+	end)
+	sw.InputEnded:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+			startPos = nil
+		end
+	end)
+	sw.Activated:Connect(function()
+		if swiped then swiped = false return end
+		onRequest(not state)
+	end)
+	return paint
+end
+
 local function toggle(body, title, desc, cb)
 	local f = item(body, title, desc)
-	local sw = mk("TextButton", {
-		Size = UDim2.fromOffset(40, 20), Position = UDim2.new(1, -52, 0.5, -10), BackgroundColor3 = OFFC,
-		Text = "", AutoButtonColor = false,
-	}, f)
-	corner(sw, 10)
-	local knob = mk("Frame", {Size = UDim2.fromOffset(16, 16), Position = UDim2.fromOffset(2, 2), BackgroundColor3 = TXT}, sw)
-	corner(knob, 8)
-	local state = false
-	local api = {}
+	local api, paint = {}, nil
 	function api.Set(v, silent)
-		state = v
-		TweenService:Create(sw, TweenInfo.new(0.12), {BackgroundColor3 = v and ACC or OFFC}):Play()
-		TweenService:Create(knob, TweenInfo.new(0.12), {Position = v and UDim2.fromOffset(22, 2) or UDim2.fromOffset(2, 2)}):Play()
+		paint(v)
 		if not silent then cb(v) end
 	end
-	sw.Activated:Connect(function()
-		api.Set(not state)
-		notify(title, state and "Aktif" or "Nonaktif")
+	paint = makeSwitch(f, UDim2.new(1, -60, 0.5, -12), function(v)
+		api.Set(v)
+		notify(title, v and "Aktif" or "Nonaktif")
 	end)
 	return api
 end
@@ -1693,12 +1736,12 @@ do
 	freecamPanel(fc)
 end
 
--- Invisible (satu mode toggle: kotak kecil ON / STOP)
+-- Invisible (satu mode toggle: kotak kecil dengan slider)
 do
 	local inv = section(pInvis, "Invisible")
 	local modeOn, busy = false, false
 
-	-- Kotak kecil: tulisan "Invisible" di kiri, tombol ON (biru) / STOP (merah) di kanan
+	-- Kotak kecil: tulisan "Invisible" di kiri, slider di kanan
 	local box = mk("Frame", {
 		Size = UDim2.fromOffset(190, 40), Position = UDim2.new(0.5, -95, 0, 18), BackgroundColor3 = BG,
 		BorderSizePixel = 0, Visible = false,
@@ -1711,20 +1754,9 @@ do
 	}, box)
 	mk("UIPadding", {PaddingLeft = UDim.new(0, 14)}, handle)
 	makeDraggable(handle, box)
-	local btn = mk("TextButton", {
-		Size = UDim2.fromOffset(72, 28), Position = UDim2.new(1, -80, 0.5, -14), BackgroundColor3 = ACC,
-		Text = "ON", TextColor3 = Color3.new(1, 1, 1), Font = FONTB, TextSize = 13,
-	}, box)
-	corner(btn, 8)
-
+	local paint
 	local function restyle()
-		if invisOn then
-			btn.Text = "STOP"
-			btn.BackgroundColor3 = P_RED
-		else
-			btn.Text = "ON"
-			btn.BackgroundColor3 = ACC
-		end
+		if paint then paint(invisOn or busy) end
 	end
 	local function applyVis() box.Visible = modeOn and not Main.Visible end
 	track(Main:GetPropertyChangedSignal("Visible"):Connect(applyVis))
@@ -1750,9 +1782,9 @@ do
 		end
 		restyle()
 	end
-	btn.Activated:Connect(function() setInvis(not invisOn) end)
+	paint = makeSwitch(box, UDim2.new(1, -60, 0.5, -12), setInvis)
 
-	toggle(inv, "Toggle Invisible Mode", "Quick ON / STOP box, no need to open the menu", function(v)
+	toggle(inv, "Toggle Invisible Mode", "Quick switch box, no need to open the menu", function(v)
 		modeOn = v
 		applyVis()
 		if not v and invisOn then stopInvisible() end
