@@ -361,6 +361,15 @@ local espOn, espObjs = false, {}
 local espTargets = {}
 local espTracer, espHealth, espBox = false, false, false
 local TARGET_COLOR = Color3.fromRGB(255, 70, 70)
+-- Pengaturan ESP (Player dan Item dipisah). strength = kepekatan warna (0-100%)
+local espCfg = {
+	player = {strength = 40, name = true, dist = true},
+	item = {strength = 40, name = true, dist = true, range = 100},
+}
+local function paintHl(hl, strength)
+	hl.FillTransparency = 1 - strength / 100
+	hl.OutlineTransparency = 1 - math.min(1, strength / 40)
+end
 local function clearEsp(p)
 	local o = espObjs[p]
 	if o then
@@ -420,6 +429,8 @@ track(RS.Heartbeat:Connect(function(dt)
 				if o then
 					local col = isT and TARGET_COLOR or ACC
 					o.hl.FillColor = col
+					paintHl(o.hl, espCfg.player.strength)
+					o.t.Visible = espCfg.player.name or espCfg.player.dist
 					o.line.BackgroundColor3 = col
 					o.box.Visible = espBox
 					o.barBG.Visible = espHealth
@@ -433,7 +444,10 @@ track(RS.Heartbeat:Connect(function(dt)
 					end
 					local tr = root(p.Character)
 					if myRoot and tr then
-						o.t.Text = p.DisplayName .. " [" .. math.floor((myRoot.Position - tr.Position).Magnitude) .. "m]"
+						local cfg, text = espCfg.player, ""
+						if cfg.name then text = p.DisplayName end
+						if cfg.dist then text = text .. (cfg.name and " " or "") .. "[" .. math.floor((myRoot.Position - tr.Position).Magnitude) .. "m]" end
+						o.t.Text = text
 					end
 				end
 			else
@@ -469,6 +483,139 @@ track(RS.RenderStepped:Connect(function()
 		line.Visible = shown
 	end
 end))
+
+----------------------------------------------------------------
+-- FITUR: Item ESP (benda yang punya ProximityPrompt / tombol interaksi)
+----------------------------------------------------------------
+local itemEsp = {on = false, prompts = {}, objs = {}, conns = {}}
+do
+	local COLOR = Color3.fromRGB(255, 200, 60)
+	local MAX_LABEL, MAX_HL = 60, 20 -- Roblox hanya menampilkan sekitar 31 Highlight sekaligus
+	local GENERIC = {part = true, handle = true, meshpart = true, union = true, model = true, main = true, hitbox = true, prompt = true}
+
+	-- Kembalikan (benda yang ditandai, part penempel tulisan)
+	local function resolve(prompt)
+		local holder = prompt.Parent
+		if holder and holder:IsA("Attachment") then holder = holder.Parent end
+		if not holder then return end
+		local part = holder:IsA("BasePart") and holder or holder:FindFirstChildWhichIsA("BasePart", true)
+		if not part then return end
+		local obj = holder:FindFirstAncestorOfClass("Tool")
+		if not obj then
+			local m = holder:IsA("Model") and holder or holder.Parent
+			-- hanya pakai Model kalau ukurannya kecil, supaya satu bangunan tidak ikut menyala
+			if m and m:IsA("Model") and m ~= Workspace and m:GetExtentsSize().Magnitude < 30 then obj = m end
+		end
+		obj = obj or holder
+		local ch = obj
+		while ch and ch ~= Workspace do
+			if ch:IsA("Model") and Players:GetPlayerFromCharacter(ch) then return end
+			ch = ch.Parent
+		end
+		return obj, part
+	end
+
+	local function nameOf(obj, prompt)
+		if not GENERIC[obj.Name:lower()] then return obj.Name end
+		if prompt.ObjectText ~= "" then return prompt.ObjectText end
+		if prompt.ActionText ~= "" then return prompt.ActionText end
+		return obj.Name
+	end
+
+	local function remove(obj)
+		local o = itemEsp.objs[obj]
+		if not o then return end
+		if o.hl then o.hl:Destroy() end
+		o.bb:Destroy()
+		itemEsp.objs[obj] = nil
+	end
+
+	local function add(d)
+		if d:IsA("ProximityPrompt") then itemEsp.prompts[d] = true end
+	end
+
+	function itemEsp.stop()
+		itemEsp.on = false
+		for _, c in ipairs(itemEsp.conns) do c:Disconnect() end
+		itemEsp.conns = {}
+		for obj in pairs(itemEsp.objs) do remove(obj) end
+		itemEsp.prompts = {}
+	end
+
+	function itemEsp.update()
+		if not itemEsp.on then return end
+		local cfg, myRoot = espCfg.item, root()
+		if not myRoot then return end
+		local found, seen = {}, {}
+		for prompt in pairs(itemEsp.prompts) do
+			if not prompt:IsDescendantOf(Workspace) then
+				itemEsp.prompts[prompt] = nil
+			elseif prompt.Enabled then
+				local obj, part = resolve(prompt)
+				if obj and not seen[obj] then
+					local dist = (myRoot.Position - part.Position).Magnitude
+					if dist <= cfg.range then
+						seen[obj] = true
+						found[#found + 1] = {obj = obj, part = part, prompt = prompt, dist = dist}
+					end
+				end
+			end
+		end
+		table.sort(found, function(a, b) return a.dist < b.dist end)
+
+		local used = 0
+		for _ in pairs(espObjs) do used = used + 1 end
+		local hlLeft = math.clamp(31 - used, 0, MAX_HL)
+
+		local keep = {}
+		for i = 1, math.min(#found, MAX_LABEL) do
+			local f = found[i]
+			keep[f.obj] = true
+			local o = itemEsp.objs[f.obj]
+			if not o then
+				local bb = mk("BillboardGui", {Size = UDim2.fromOffset(160, 18), StudsOffset = Vector3.new(0, 1.8, 0), AlwaysOnTop = true}, espFolder)
+				local t = mk("TextLabel", {
+					Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = "", TextColor3 = COLOR,
+					TextStrokeTransparency = 0.3, Font = FONTB, TextSize = 13,
+				}, bb)
+				o = {bb = bb, t = t}
+				itemEsp.objs[f.obj] = o
+			end
+			o.bb.Adornee = f.part
+			local text = ""
+			if cfg.name then text = nameOf(f.obj, f.prompt) end
+			if cfg.dist then text = text .. (cfg.name and " " or "") .. "[" .. math.floor(f.dist) .. "m]" end
+			o.t.Text = text
+			if i <= hlLeft and cfg.strength > 0 then
+				if not o.hl then
+					o.hl = mk("Highlight", {Adornee = f.obj, FillColor = COLOR, OutlineColor = COLOR, DepthMode = Enum.HighlightDepthMode.AlwaysOnTop}, espFolder)
+				end
+				paintHl(o.hl, cfg.strength)
+			elseif o.hl then
+				o.hl:Destroy()
+				o.hl = nil
+			end
+		end
+		for obj in pairs(itemEsp.objs) do
+			if not keep[obj] then remove(obj) end
+		end
+	end
+
+	function itemEsp.start()
+		itemEsp.stop()
+		itemEsp.on = true
+		for _, d in ipairs(Workspace:GetDescendants()) do add(d) end
+		itemEsp.conns[1] = Workspace.DescendantAdded:Connect(add)
+		local tick = 0
+		itemEsp.conns[2] = RS.Heartbeat:Connect(function(dt)
+			tick = tick + dt
+			if tick < 0.3 then return end
+			tick = 0
+			itemEsp.update()
+		end)
+		itemEsp.update()
+	end
+end
 
 ----------------------------------------------------------------
 -- FITUR: Anti-Void, Anti-AFK, FOV, Gravity
@@ -1181,6 +1328,53 @@ local function numInput(body, title, desc, default, cb)
 	return tb
 end
 
+local function slider(body, title, min, max, step, default, suffix, cb)
+	local f = mk("Frame", {Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = ROW, BorderSizePixel = 0}, body)
+	corner(f, 8)
+	mk("UIStroke", {Color = LINE}, f)
+	mk("TextLabel", {
+		Size = UDim2.new(1, -100, 0, 18), Position = UDim2.fromOffset(12, 6), BackgroundTransparency = 1, Text = title,
+		TextColor3 = TXT, Font = FONTB, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left,
+	}, f)
+	local val = mk("TextLabel", {
+		Size = UDim2.fromOffset(76, 18), Position = UDim2.new(1, -88, 0, 6), BackgroundTransparency = 1,
+		Text = default .. suffix, TextColor3 = ACC, Font = FONTB, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Right,
+	}, f)
+	local hit = mk("TextButton", {Size = UDim2.new(1, -24, 0, 22), Position = UDim2.fromOffset(12, 27), BackgroundTransparency = 1, Text = "", AutoButtonColor = false}, f)
+	local bar = mk("Frame", {Size = UDim2.new(1, 0, 0, 6), Position = UDim2.new(0, 0, 0.5, -3), BackgroundColor3 = LINE, BorderSizePixel = 0}, hit)
+	corner(bar, 3)
+	local fill = mk("Frame", {Size = UDim2.new((default - min) / (max - min), 0, 1, 0), BackgroundColor3 = ACC, BorderSizePixel = 0}, bar)
+	corner(fill, 3)
+
+	local dragging, scroller = false, nil
+	local function setFrom(x)
+		local r = math.clamp((x - bar.AbsolutePosition.X) / math.max(bar.AbsoluteSize.X, 1), 0, 1)
+		local v = math.clamp(math.floor((min + r * (max - min)) / step + 0.5) * step, min, max)
+		fill.Size = UDim2.new((v - min) / (max - min), 0, 1, 0)
+		val.Text = v .. suffix
+		cb(v)
+	end
+	hit.InputBegan:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			scroller = f:FindFirstAncestorOfClass("ScrollingFrame")
+			if scroller then scroller.ScrollingEnabled = false end
+			setFrom(i.Position.X)
+		end
+	end)
+	track(UIS.InputChanged:Connect(function(i)
+		if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+			setFrom(i.Position.X)
+		end
+	end))
+	track(UIS.InputEnded:Connect(function(i)
+		if dragging and (i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch) then
+			dragging = false
+			if scroller then scroller.ScrollingEnabled = true end
+		end
+	end))
+end
+
 local function actionBtn(body, title, desc, text, cb, danger)
 	local f = item(body, title, desc)
 	local b = mk("TextButton", {
@@ -1856,6 +2050,21 @@ do
 	toggle(es, "ESP Health Bar", "Show a health bar under each name", function(v) espHealth = v end)
 	toggle(es, "ESP Box", "Draw a box around each ESP player", function(v) espBox = v end)
 
+	local ie = section(pVisual, "Item ESP")
+	toggle(ie, "Item ESP", "Mark objects that have an interact button", function(v)
+		if v then itemEsp.start() else itemEsp.stop() end
+	end)
+	slider(ie, "Max Distance", 10, 1000, 10, espCfg.item.range, "m", function(n) espCfg.item.range = n end)
+
+	local function espSettings(title, cfg)
+		local sec = section(pVisual, title)
+		slider(sec, "Color Strength", 0, 100, 5, cfg.strength, "%", function(n) cfg.strength = n end)
+		toggle(sec, "Show Name", "Show the name", function(v) cfg.name = v end).Set(cfg.name, true)
+		toggle(sec, "Show Distance", "Show the distance", function(v) cfg.dist = v end).Set(cfg.dist, true)
+	end
+	espSettings("Player ESP Settings", espCfg.player)
+	espSettings("Item ESP Settings", espCfg.item)
+
 	local lt = section(pVisual, "Lighting")
 	toggle(lt, "Fullbright", "Remove darkness and shadows", function(v)
 		if v then saveFB() else restoreFB() end
@@ -1880,7 +2089,7 @@ local function cleanup()
 	local h0 = hum()
 	if wasWs and h0 then pcall(function() h0.WalkSpeed = wsOrig end) end
 	if wasPj and h0 then pcall(function() h0.UseJumpPower = pjOrigUse; h0.JumpPower = pjOrig end) end
-	stopFly(); stopVF(); stopNoclip(); stopFling(); stopSpectate(); stopFreecam(); clearAllEsp()
+	stopFly(); stopVF(); stopNoclip(); stopFling(); stopSpectate(); stopFreecam(); clearAllEsp(); itemEsp.stop()
 	setAntiAfk(false)
 	avOn = false
 	espTracer, espHealth, espBox, jlOn = false, false, false, false
