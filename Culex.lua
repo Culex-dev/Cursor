@@ -487,7 +487,7 @@ end))
 ----------------------------------------------------------------
 -- FITUR: Item ESP (benda yang punya ProximityPrompt / tombol interaksi)
 ----------------------------------------------------------------
-local itemEsp = {on = false, listOn = false, sources = {}, objs = {}, conns = {}, dots = {}}
+local itemEsp = {on = false, listOn = false, sources = {}, objs = {}, conns = {}, beams = {}}
 do
 	local COLOR = Color3.fromRGB(255, 200, 60)
 	local MAX_LABEL, MAX_HL = 60, 20 -- Roblox hanya menampilkan sekitar 31 Highlight sekaligus
@@ -534,85 +534,143 @@ do
 		if d:IsA("ProximityPrompt") or d:IsA("ClickDetector") or d:IsA("Tool") then itemEsp.sources[d] = true end
 	end
 
-	-- Jalur titik-titik ke barang yang dipilih
+	-- Jalur garis neon (biru ke ungu) ke barang yang dipilih. Ketutup tembok, tidak tembus.
 	local Path = svc("PathfindingService")
-	local MAX_DOT, pathTime, busy, run = 80, 0, false, 0
-	local mark, markText
+	local BLUE, PURPLE = ACC, Color3.fromRGB(170, 80, 255)
+	local MAX_SEG, pathTime, busy, run = 150, 0, false, 0
+	local mark, markText, route, follow
+	local sync
 
-	local function hideDots(from)
-		for i = from, #itemEsp.dots do itemEsp.dots[i].Visible = false end
+	local function hideBeams(from)
+		for i = from, #itemEsp.beams do itemEsp.beams[i].beam.Enabled = false end
 	end
 
-	local function drawDots(points)
-		local n = 0
-		for i = 2, #points do
-			local a, b = points[i - 1], points[i]
-			local steps = math.max(1, math.ceil((b - a).Magnitude / 4))
-			for k = 1, steps do
-				if n >= MAX_DOT then break end
-				n = n + 1
-				local d = itemEsp.dots[n]
-				if not d then
-					d = mk("SphereHandleAdornment", {Adornee = Workspace.Terrain, Radius = 0.45, Color3 = COLOR, AlwaysOnTop = true, ZIndex = 5}, espFolder)
-					itemEsp.dots[n] = d
-				end
-				d.CFrame = CFrame.new(a:Lerp(b, k / steps))
-				d.Visible = true
+	local function segment(n)
+		local o = itemEsp.beams[n]
+		if not o then
+			local a0 = mk("Attachment", {Name = "CulexPath"}, Workspace.Terrain)
+			local a1 = mk("Attachment", {Name = "CulexPath"}, Workspace.Terrain)
+			local beam = mk("Beam", {
+				Attachment0 = a0, Attachment1 = a1, FaceCamera = true, Width0 = 0.45, Width1 = 0.45,
+				LightEmission = 1, LightInfluence = 0, Transparency = NumberSequence.new(0), Segments = 1,
+			}, espFolder)
+			o = {a0 = a0, a1 = a1, beam = beam}
+			itemEsp.beams[n] = o
+		end
+		return o
+	end
+
+	local function feet()
+		local r = root()
+		local hum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+		if not r then return end
+		return r.Position - Vector3.new(0, (hum and hum.HipHeight or 2) + r.Size.Y / 2 - 0.4, 0)
+	end
+
+	-- Digambar ulang tiap frame supaya ujung garis selalu menempel di kaki
+	local function draw()
+		local start = feet()
+		if not (route and start) then return hideBeams(1) end
+		local best, index = math.huge, 2
+		for i = 2, #route do
+			local a, ab = route[i - 1], route[i] - route[i - 1]
+			local t = math.clamp((start - a):Dot(ab) / math.max(ab:Dot(ab), 0.001), 0, 1)
+			local d = (start - (a + ab * t)).Magnitude
+			if d < best then best, index = d, i end
+		end
+		local points = {start}
+		for i = index, #route do points[#points + 1] = route[i] end
+		local count = math.min(#points - 1, MAX_SEG)
+		for n = 1, count do
+			local o = segment(n)
+			o.a0.WorldPosition, o.a1.WorldPosition = points[n], points[n + 1]
+			o.beam.Color = ColorSequence.new(BLUE:Lerp(PURPLE, (n - 1) / count), BLUE:Lerp(PURPLE, n / count))
+			o.beam.Enabled = true
+		end
+		hideBeams(count + 1)
+	end
+
+	-- Haluskan belokan (sedikit saja supaya tidak memotong tembok)
+	local function smooth(points)
+		local out = {points[1]}
+		for i = 2, #points - 1 do
+			local p = points[i]
+			local u, v = points[i - 1] - p, points[i + 1] - p
+			local a = p + u * math.min(0.3, 1.5 / math.max(u.Magnitude, 0.01))
+			local b = p + v * math.min(0.3, 1.5 / math.max(v.Magnitude, 0.01))
+			for k = 0, 3 do
+				local t = k / 3
+				out[#out + 1] = a:Lerp(p, t):Lerp(p:Lerp(b, t), t)
 			end
 		end
-		hideDots(n + 1)
+		out[#out + 1] = points[#points]
+		return out
+	end
+
+	local function compute(from, to)
+		local path = Path:CreatePath({AgentRadius = 1.5, AgentHeight = 5, AgentCanJump = true, WaypointSpacing = 6})
+		path:ComputeAsync(from, to)
+		if path.Status ~= Enum.PathStatus.Success then return end
+		local points = {}
+		for _, w in ipairs(path:GetWaypoints()) do points[#points + 1] = w.Position + Vector3.new(0, 0.4, 0) end
+		if #points >= 2 then return smooth(points) end
 	end
 
 	function itemEsp.clearTarget()
-		itemEsp.target = nil
+		itemEsp.target, itemEsp.noPath, route = nil, false, nil
 		run = run + 1
-		hideDots(1)
+		if follow then follow:Disconnect() follow = nil end
+		hideBeams(1)
 		if mark then mark.Enabled = false end
+		sync()
 	end
 
 	function itemEsp.pick(obj)
-		if itemEsp.target == obj then
-			itemEsp.clearTarget()
-		else
-			itemEsp.clearTarget()
-			itemEsp.target = obj
-			pathTime = 0
+		local same = itemEsp.target == obj
+		itemEsp.clearTarget()
+		if not same then
+			itemEsp.target, pathTime = obj, 0
+			follow = RS.RenderStepped:Connect(draw)
+			sync()
 		end
-		itemEsp.update()
 	end
 
 	local function guide(f, myRoot)
 		if not mark then
-			mark = mk("BillboardGui", {Size = UDim2.fromOffset(180, 18), StudsOffset = Vector3.new(0, 3.5, 0), AlwaysOnTop = true}, espFolder)
+			mark = mk("BillboardGui", {Size = UDim2.fromOffset(220, 34), StudsOffset = Vector3.new(0, 3.5, 0), AlwaysOnTop = true}, espFolder)
 			markText = mk("TextLabel", {
-				Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = "", TextColor3 = Color3.new(1, 1, 1),
+				Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = "", TextColor3 = Color3.fromRGB(190, 150, 255),
 				TextStrokeTransparency = 0.2, Font = FONTB, TextSize = 14,
 			}, mark)
 		end
 		mark.Adornee, mark.Enabled = f.part, true
-		markText.Text = "▼ " .. nameOf(f.obj, f.src)
+		markText.Text = "▼ " .. nameOf(f.obj, f.src) .. (itemEsp.noPath and "\nJalur tidak ketemu" or "")
 
-		if busy or os.clock() - pathTime < 1.5 then return end
+		if busy or os.clock() - pathTime < 1 then return end
 		busy, pathTime = true, os.clock()
-		local id, from, to = run, myRoot.Position, f.part.Position
+		local id, from, part, obj = run, myRoot.Position, f.part, f.obj
 		task.spawn(function()
 			local points
 			pcall(function()
-				local path = Path:CreatePath({AgentRadius = 2, AgentHeight = 5, AgentCanJump = true})
-				path:ComputeAsync(from, to)
-				if path.Status == Enum.PathStatus.Success then
-					points = {from}
-					for _, w in ipairs(path:GetWaypoints()) do points[#points + 1] = w.Position + Vector3.new(0, 1, 0) end
+				points = compute(from, part.Position)
+				if not points then
+					-- barang di atas meja/rak: coba lantai di bawahnya
+					local rp = RaycastParams.new()
+					rp.FilterType = Enum.RaycastFilterType.Exclude
+					rp.FilterDescendantsInstances = {obj, part, LP.Character}
+					local hit = Workspace:Raycast(part.Position, Vector3.new(0, -30, 0), rp)
+					if hit then points = compute(from, hit.Position) end
 				end
 			end)
 			busy = false
-			-- rute tidak ketemu: garis lurus
-			if id == run then drawDots(points or {from, to}) end
+			if id == run then
+				route, itemEsp.noPath = points, points == nil
+			end
 		end)
 	end
 
 	function itemEsp.update()
-		if not (itemEsp.on or itemEsp.listOn) then return end
+		if not (itemEsp.on or itemEsp.listOn or itemEsp.target) then return end
 		local cfg, myRoot = espCfg.item, root()
 		if not myRoot then return end
 		local found, seen, target = {}, {}, nil
@@ -684,9 +742,9 @@ do
 		end
 	end
 
-	-- Pemindaian jalan kalau highlight ATAU daftar barang aktif
-	local function sync()
-		local need = itemEsp.on or itemEsp.listOn
+	-- Pemindaian jalan kalau highlight, daftar barang, ATAU jalur aktif
+	function sync()
+		local need = itemEsp.on or itemEsp.listOn or itemEsp.target ~= nil
 		if need and #itemEsp.conns == 0 then
 			for _, d in ipairs(Workspace:GetDescendants()) do add(d) end
 			itemEsp.conns[1] = Workspace.DescendantAdded:Connect(add)
@@ -715,16 +773,12 @@ do
 
 	function itemEsp.setList(v)
 		itemEsp.listOn = v
-		if not v then
-			itemEsp.clearTarget()
-			if itemEsp.render then itemEsp.render({}) end
-		end
 		sync()
 	end
 
 	function itemEsp.stop()
-		itemEsp.setList(false)
-		itemEsp.setOn(false)
+		itemEsp.listOn, itemEsp.on = false, false
+		itemEsp.clearTarget()
 	end
 end
 
@@ -2177,34 +2231,31 @@ do
 		itemEsp.setOn(v)
 	end)
 	slider(ie, "Max Distance", 10, 1000, 10, espCfg.item.range, "m", function(n) espCfg.item.range = n end)
-	toggle(ie, "Item List", "Tap a name to show the path, tap again to hide", function(v) itemEsp.setList(v) end)
 	do
-		local box = mk("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1}, ie)
-		mk("UIListLayout", {Padding = UDim.new(0, 3)}, box)
+		local sh = panelShell("TARGET ITEM")
 		local rows = {}
+		sh.bind(ie, "Item List", "Open the item list panel", function() itemEsp.setList(true) end, function() itemEsp.setList(false) itemEsp.clearTarget() end)
+		sh.row("Clear Target", 0, P_GREEN).Activated:Connect(function() itemEsp.clearTarget() end)
 		itemEsp.render = function(list)
 			local keep = {}
 			for _, it in ipairs(list) do
 				keep[it.obj] = true
 				local b = rows[it.obj]
 				if not b then
-					b = mk("TextButton", {
-						Size = UDim2.new(1, 0, 0, 32), BackgroundColor3 = ROW, BorderSizePixel = 0, Text = "",
-						TextColor3 = TXT, Font = FONT, TextSize = 13, TextTruncate = Enum.TextTruncate.AtEnd,
-					}, box)
-					corner(b, 7)
 					local obj = it.obj
+					b = sh.row("", 1)
 					b.Activated:Connect(function() itemEsp.pick(obj) end)
 					rows[obj] = b
 				end
 				local picked = itemEsp.target == it.obj
 				b.Text = (picked and "▶ " or "") .. it.text
-				b.TextColor3 = picked and ACC or TXT
-				b.LayoutOrder = it.order
+				b.BackgroundColor3 = picked and Color3.fromRGB(110, 70, 220) or P_GRAY
+				b.LayoutOrder = it.order + 1
 			end
 			for obj, b in pairs(rows) do
 				if not keep[obj] then b:Destroy() rows[obj] = nil end
 			end
+			sh.status.Text = itemEsp.target and (itemEsp.noPath and "Jalur tidak ketemu" or "Target: 1") or "Target: 0"
 		end
 	end
 	espSettings(ie, espCfg.item)
