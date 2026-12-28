@@ -487,20 +487,20 @@ end))
 ----------------------------------------------------------------
 -- FITUR: Item ESP (benda yang punya ProximityPrompt / tombol interaksi)
 ----------------------------------------------------------------
-local itemEsp = {on = false, prompts = {}, objs = {}, conns = {}}
+local itemEsp = {on = false, listOn = false, sources = {}, objs = {}, conns = {}, dots = {}}
 do
 	local COLOR = Color3.fromRGB(255, 200, 60)
 	local MAX_LABEL, MAX_HL = 60, 20 -- Roblox hanya menampilkan sekitar 31 Highlight sekaligus
 	local GENERIC = {part = true, handle = true, meshpart = true, union = true, model = true, main = true, hitbox = true, prompt = true}
 
 	-- Kembalikan (benda yang ditandai, part penempel tulisan)
-	local function resolve(prompt)
-		local holder = prompt.Parent
+	local function resolve(src)
+		local holder = src:IsA("Tool") and src or src.Parent
 		if holder and holder:IsA("Attachment") then holder = holder.Parent end
 		if not holder then return end
 		local part = holder:IsA("BasePart") and holder or holder:FindFirstChildWhichIsA("BasePart", true)
 		if not part then return end
-		local obj = holder:FindFirstAncestorOfClass("Tool")
+		local obj = holder:IsA("Tool") and holder or holder:FindFirstAncestorOfClass("Tool")
 		if not obj then
 			local m = holder:IsA("Model") and holder or holder.Parent
 			-- hanya pakai Model kalau ukurannya kecil, supaya satu bangunan tidak ikut menyala
@@ -516,7 +516,7 @@ do
 	end
 
 	local function nameOf(obj, prompt)
-		if not GENERIC[obj.Name:lower()] then return obj.Name end
+		if not GENERIC[obj.Name:lower()] or not prompt:IsA("ProximityPrompt") then return obj.Name end
 		if prompt.ObjectText ~= "" then return prompt.ObjectText end
 		if prompt.ActionText ~= "" then return prompt.ActionText end
 		return obj.Name
@@ -531,44 +531,127 @@ do
 	end
 
 	local function add(d)
-		if d:IsA("ProximityPrompt") then itemEsp.prompts[d] = true end
+		if d:IsA("ProximityPrompt") or d:IsA("ClickDetector") or d:IsA("Tool") then itemEsp.sources[d] = true end
 	end
 
-	function itemEsp.stop()
-		itemEsp.on = false
-		for _, c in ipairs(itemEsp.conns) do c:Disconnect() end
-		itemEsp.conns = {}
-		for obj in pairs(itemEsp.objs) do remove(obj) end
-		itemEsp.prompts = {}
+	-- Jalur titik-titik ke barang yang dipilih
+	local Path = svc("PathfindingService")
+	local MAX_DOT, pathTime, busy, run = 80, 0, false, 0
+	local mark, markText
+
+	local function hideDots(from)
+		for i = from, #itemEsp.dots do itemEsp.dots[i].Visible = false end
+	end
+
+	local function drawDots(points)
+		local n = 0
+		for i = 2, #points do
+			local a, b = points[i - 1], points[i]
+			local steps = math.max(1, math.ceil((b - a).Magnitude / 4))
+			for k = 1, steps do
+				if n >= MAX_DOT then break end
+				n = n + 1
+				local d = itemEsp.dots[n]
+				if not d then
+					d = mk("SphereHandleAdornment", {Adornee = Workspace.Terrain, Radius = 0.45, Color3 = COLOR, AlwaysOnTop = true, ZIndex = 5}, espFolder)
+					itemEsp.dots[n] = d
+				end
+				d.CFrame = CFrame.new(a:Lerp(b, k / steps))
+				d.Visible = true
+			end
+		end
+		hideDots(n + 1)
+	end
+
+	function itemEsp.clearTarget()
+		itemEsp.target = nil
+		run = run + 1
+		hideDots(1)
+		if mark then mark.Enabled = false end
+	end
+
+	function itemEsp.pick(obj)
+		if itemEsp.target == obj then
+			itemEsp.clearTarget()
+		else
+			itemEsp.clearTarget()
+			itemEsp.target = obj
+			pathTime = 0
+		end
+		itemEsp.update()
+	end
+
+	local function guide(f, myRoot)
+		if not mark then
+			mark = mk("BillboardGui", {Size = UDim2.fromOffset(180, 18), StudsOffset = Vector3.new(0, 3.5, 0), AlwaysOnTop = true}, espFolder)
+			markText = mk("TextLabel", {
+				Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = "", TextColor3 = Color3.new(1, 1, 1),
+				TextStrokeTransparency = 0.2, Font = FONTB, TextSize = 14,
+			}, mark)
+		end
+		mark.Adornee, mark.Enabled = f.part, true
+		markText.Text = "▼ " .. nameOf(f.obj, f.src)
+
+		if busy or os.clock() - pathTime < 1.5 then return end
+		busy, pathTime = true, os.clock()
+		local id, from, to = run, myRoot.Position, f.part.Position
+		task.spawn(function()
+			local points
+			pcall(function()
+				local path = Path:CreatePath({AgentRadius = 2, AgentHeight = 5, AgentCanJump = true})
+				path:ComputeAsync(from, to)
+				if path.Status == Enum.PathStatus.Success then
+					points = {from}
+					for _, w in ipairs(path:GetWaypoints()) do points[#points + 1] = w.Position + Vector3.new(0, 1, 0) end
+				end
+			end)
+			busy = false
+			-- rute tidak ketemu: garis lurus
+			if id == run then drawDots(points or {from, to}) end
+		end)
 	end
 
 	function itemEsp.update()
-		if not itemEsp.on then return end
+		if not (itemEsp.on or itemEsp.listOn) then return end
 		local cfg, myRoot = espCfg.item, root()
 		if not myRoot then return end
-		local found, seen = {}, {}
-		for prompt in pairs(itemEsp.prompts) do
-			if not prompt:IsDescendantOf(Workspace) then
-				itemEsp.prompts[prompt] = nil
-			elseif prompt.Enabled then
-				local obj, part = resolve(prompt)
+		local found, seen, target = {}, {}, nil
+		for src in pairs(itemEsp.sources) do
+			if not src:IsDescendantOf(Workspace) then
+				itemEsp.sources[src] = nil
+			elseif not (src:IsA("ProximityPrompt") and not src.Enabled) then
+				local obj, part = resolve(src)
 				if obj and not seen[obj] then
-					local dist = (myRoot.Position - part.Position).Magnitude
-					if dist <= cfg.range then
-						seen[obj] = true
-						found[#found + 1] = {obj = obj, part = part, prompt = prompt, dist = dist}
-					end
+					seen[obj] = true
+					local f = {obj = obj, part = part, src = src, dist = (myRoot.Position - part.Position).Magnitude}
+					if obj == itemEsp.target then target = f end
+					if f.dist <= cfg.range then found[#found + 1] = f end
 				end
 			end
 		end
 		table.sort(found, function(a, b) return a.dist < b.dist end)
+
+		-- barang terpilih sudah hilang/diambil: matikan jalur
+		if itemEsp.target then
+			if target then guide(target, myRoot) else itemEsp.clearTarget() end
+		end
+		if itemEsp.render then
+			local list = {}
+			if itemEsp.listOn then
+				for i = 1, math.min(#found, 30) do
+					local f = found[i]
+					list[i] = {obj = f.obj, text = nameOf(f.obj, f.src) .. "  [" .. math.floor(f.dist) .. "m]", order = math.floor(f.dist)}
+				end
+			end
+			itemEsp.render(list)
+		end
 
 		local used = 0
 		for _ in pairs(espObjs) do used = used + 1 end
 		local hlLeft = math.clamp(31 - used, 0, MAX_HL)
 
 		local keep = {}
-		for i = 1, math.min(#found, MAX_LABEL) do
+		for i = 1, itemEsp.on and math.min(#found, MAX_LABEL) or 0 do
 			local f = found[i]
 			keep[f.obj] = true
 			local o = itemEsp.objs[f.obj]
@@ -583,7 +666,7 @@ do
 			end
 			o.bb.Adornee = f.part
 			local text = ""
-			if cfg.name then text = nameOf(f.obj, f.prompt) end
+			if cfg.name then text = nameOf(f.obj, f.src) end
 			if cfg.dist then text = text .. (cfg.name and " " or "") .. "[" .. math.floor(f.dist) .. "m]" end
 			o.t.Text = text
 			if i <= hlLeft and cfg.strength > 0 then
@@ -601,19 +684,47 @@ do
 		end
 	end
 
-	function itemEsp.start()
-		itemEsp.stop()
-		itemEsp.on = true
-		for _, d in ipairs(Workspace:GetDescendants()) do add(d) end
-		itemEsp.conns[1] = Workspace.DescendantAdded:Connect(add)
-		local tick = 0
-		itemEsp.conns[2] = RS.Heartbeat:Connect(function(dt)
-			tick = tick + dt
-			if tick < 0.3 then return end
-			tick = 0
-			itemEsp.update()
-		end)
+	-- Pemindaian jalan kalau highlight ATAU daftar barang aktif
+	local function sync()
+		local need = itemEsp.on or itemEsp.listOn
+		if need and #itemEsp.conns == 0 then
+			for _, d in ipairs(Workspace:GetDescendants()) do add(d) end
+			itemEsp.conns[1] = Workspace.DescendantAdded:Connect(add)
+			local tick = 0
+			itemEsp.conns[2] = RS.Heartbeat:Connect(function(dt)
+				tick = tick + dt
+				if tick < 0.3 then return end
+				tick = 0
+				itemEsp.update()
+			end)
+		elseif not need then
+			for _, c in ipairs(itemEsp.conns) do c:Disconnect() end
+			itemEsp.conns = {}
+			itemEsp.sources = {}
+		end
+		if not itemEsp.on then
+			for obj in pairs(itemEsp.objs) do remove(obj) end
+		end
 		itemEsp.update()
+	end
+
+	function itemEsp.setOn(v)
+		itemEsp.on = v
+		sync()
+	end
+
+	function itemEsp.setList(v)
+		itemEsp.listOn = v
+		if not v then
+			itemEsp.clearTarget()
+			if itemEsp.render then itemEsp.render({}) end
+		end
+		sync()
+	end
+
+	function itemEsp.stop()
+		itemEsp.setList(false)
+		itemEsp.setOn(false)
 	end
 end
 
@@ -2026,6 +2137,16 @@ end
 
 -- Visual
 do
+	local function espSettings(sec, cfg)
+		mk("TextLabel", {
+			Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1, Text = "Settings", TextColor3 = MUT,
+			Font = FONTB, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left,
+		}, sec)
+		slider(sec, "Color Strength", 0, 100, 5, cfg.strength, "%", function(n) cfg.strength = n end)
+		toggle(sec, "Show Name", "Show the name", function(v) cfg.name = v end).Set(cfg.name, true)
+		toggle(sec, "Show Distance", "Show the distance", function(v) cfg.dist = v end).Set(cfg.dist, true)
+	end
+
 	local es = section(pVisual, "ESP")
 	toggle(es, "Player ESP", "Highlight all players with name and distance", function(v)
 		espOn = v
@@ -2049,21 +2170,44 @@ do
 	toggle(es, "ESP Tracer", "Line from the screen bottom to each ESP player", function(v) espTracer = v end)
 	toggle(es, "ESP Health Bar", "Show a health bar under each name", function(v) espHealth = v end)
 	toggle(es, "ESP Box", "Draw a box around each ESP player", function(v) espBox = v end)
+	espSettings(es, espCfg.player)
 
 	local ie = section(pVisual, "Item ESP")
-	toggle(ie, "Item ESP", "Mark objects that have an interact button", function(v)
-		if v then itemEsp.start() else itemEsp.stop() end
+	toggle(ie, "Item ESP", "Mark items you can interact with, click, or hold", function(v)
+		itemEsp.setOn(v)
 	end)
 	slider(ie, "Max Distance", 10, 1000, 10, espCfg.item.range, "m", function(n) espCfg.item.range = n end)
-
-	local function espSettings(title, cfg)
-		local sec = section(pVisual, title)
-		slider(sec, "Color Strength", 0, 100, 5, cfg.strength, "%", function(n) cfg.strength = n end)
-		toggle(sec, "Show Name", "Show the name", function(v) cfg.name = v end).Set(cfg.name, true)
-		toggle(sec, "Show Distance", "Show the distance", function(v) cfg.dist = v end).Set(cfg.dist, true)
+	toggle(ie, "Item List", "Tap a name to show the path, tap again to hide", function(v) itemEsp.setList(v) end)
+	do
+		local box = mk("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1}, ie)
+		mk("UIListLayout", {Padding = UDim.new(0, 3)}, box)
+		local rows = {}
+		itemEsp.render = function(list)
+			local keep = {}
+			for _, it in ipairs(list) do
+				keep[it.obj] = true
+				local b = rows[it.obj]
+				if not b then
+					b = mk("TextButton", {
+						Size = UDim2.new(1, 0, 0, 32), BackgroundColor3 = ROW, BorderSizePixel = 0, Text = "",
+						TextColor3 = TXT, Font = FONT, TextSize = 13, TextTruncate = Enum.TextTruncate.AtEnd,
+					}, box)
+					corner(b, 7)
+					local obj = it.obj
+					b.Activated:Connect(function() itemEsp.pick(obj) end)
+					rows[obj] = b
+				end
+				local picked = itemEsp.target == it.obj
+				b.Text = (picked and "▶ " or "") .. it.text
+				b.TextColor3 = picked and ACC or TXT
+				b.LayoutOrder = it.order
+			end
+			for obj, b in pairs(rows) do
+				if not keep[obj] then b:Destroy() rows[obj] = nil end
+			end
+		end
 	end
-	espSettings("Player ESP Settings", espCfg.player)
-	espSettings("Item ESP Settings", espCfg.item)
+	espSettings(ie, espCfg.item)
 
 	local lt = section(pVisual, "Lighting")
 	toggle(lt, "Fullbright", "Remove darkness and shadows", function(v)
