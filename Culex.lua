@@ -553,7 +553,7 @@ do
 			local beam = mk("Beam", {
 				Attachment0 = a0, Attachment1 = a1, FaceCamera = true, Width0 = 0.45, Width1 = 0.45,
 				LightEmission = 1, LightInfluence = 0, Transparency = NumberSequence.new(0), Segments = 1,
-			}, espFolder)
+			}, a0) -- Beam harus di dalam Workspace, kalau tidak, tidak kelihatan
 			o = {a0 = a0, a1 = a1, beam = beam}
 			itemEsp.beams[n] = o
 		end
@@ -779,6 +779,8 @@ do
 	function itemEsp.stop()
 		itemEsp.listOn, itemEsp.on = false, false
 		itemEsp.clearTarget()
+		for _, o in ipairs(itemEsp.beams) do o.a0:Destroy() o.a1:Destroy() end
+		itemEsp.beams = {}
 	end
 end
 
