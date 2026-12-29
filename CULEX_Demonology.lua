@@ -771,6 +771,7 @@ local marked, evBtn, lastFound = {}, {}, nil
 local listBox
 local hint, hintBtn = {}, {}
 local why, logs, lastGuess = {}, {}, nil
+local bonus = {}
 local logFile = "CULEX_log_" .. os.time() .. ".txt"
 local function log(text)
 	logs[#logs + 1] = os.date("%H:%M:%S") .. " " .. text
@@ -814,7 +815,10 @@ local function refresh()
 				if ev and ev[e] then score += 1 elseif ev then ok = false end
 			end
 		end
-		if ok and score > 0 then scores[#scores + 1] = {n, score} end
+		local count = (hint[n] and 1 or 0) + (bonus[n] or 0)
+		for e, m in pairs(marked) do if m and ev and ev[e] then count += 1 end end
+		score += bonus[n] or 0
+		if ok and score > 0 then scores[#scores + 1] = {n, score, count} end
 	end
 	table.sort(scores, function(x, y)
 		if x[2] ~= y[2] then return x[2] > y[2] end
@@ -829,7 +833,7 @@ local function refresh()
 	local top, second = scores[1], scores[2]
 	local found = nil
 	if #fit == 1 then found = fit[1]
-	elseif top and top[2] >= 2 and top[2] - (second and second[2] or 0) >= 2 then found = top[1] end
+	elseif top and top[3] >= 2 and top[2] - (second and second[2] or 0) >= 2 then found = top[1] end
 	if found and found ~= lastGuess then notify("Tebakan", found); log("tebakan: " .. found) end
 	lastGuess = found
 end
@@ -846,7 +850,7 @@ for _, e in ipairs(EVIDENCE) do
 		refresh()
 	end)
 end
-smallBtn("Reset Bukti", function() table.clear(marked); table.clear(hint); table.clear(why); lastGuess = nil; refresh() end)
+smallBtn("Reset Bukti", function() table.clear(marked); table.clear(hint); table.clear(why); table.clear(bonus); lastGuess = nil; refresh() end)
 listBox = textBox(section(right, "Daftar Hantu", true))
 local traitSec = section(right, "Ciri Alami")
 for _, v in ipairs(TRAITS) do
@@ -1046,14 +1050,39 @@ local function watchHunt(g)
 		if now then
 			local gap = huntEnd and os.clock() - huntEnd
 			log(("hunt mulai di %s (favorit %s), jeda %s"):format(room, fav, gap and math.floor(gap) or "-"))
-			if gap and gap < 45 then clue("Demon", "Jeda hunt pendek"); clue("Revenant", "Jeda hunt pendek") end
-		else
+					else
 			huntEnd = os.clock()
 			log("hunt selesai")
 		end
 		wasHunt = now
 	end
 end
+-- Tulisan suara dari game, contoh: "Glass clatters, close"
+local heard, glass = {}, 0
+local function caption(text)
+	local l = text:gsub("<[^>]->", ""):lower()
+	if not (l:find(", very close") or l:find(", close") or l:find(", nearby") or l:find(", far")) then return end
+	local what = l:match("^([^,]+)")
+	if os.clock() - (heard[what] or -10) < 4 then return end
+	heard[what] = os.clock()
+	log("suara: " .. l)
+	if what:find("glass") then
+		glass += 1
+		if glass == 3 then clue("Banshee", "Kaca pecah berkali-kali") end
+	elseif (what:find("wail") or what:find("scream") or what:find("shriek")) and wasHunt and not bonus.Banshee then
+		bonus.Banshee = 1
+		why.Banshee = (why.Banshee and why.Banshee .. ", " or "") .. "teriakan saat hunt"
+		refresh()
+	end
+end
+local function hook(o)
+	if not o:IsA("TextLabel") or o:IsDescendantOf(gui) then return end
+	track(o:GetPropertyChangedSignal("Text"):Connect(function() caption(o.Text) end))
+	caption(o.Text)
+end
+local pg = LP:WaitForChild("PlayerGui")
+for _, o in ipairs(pg:GetDescendants()) do hook(o) end
+track(pg.DescendantAdded:Connect(hook))
 local function watchItems()
 	local f, moved = Workspace:FindFirstChild("Items"), 0
 	for _, o in ipairs(f and f:GetChildren() or {}) do
@@ -1069,8 +1098,8 @@ local function tick()
 	if g ~= lastGhost then -- misi baru
 		lastGhost = g
 		table.clear(marked); table.clear(saved); table.clear(hint); table.clear(itemPos)
-		born, fast, lastPos = os.clock(), 0, nil
-		table.clear(why); lastGuess, huntEnd, wasHunt = nil, nil, false
+		born, fast, lastPos, glass = os.clock(), 0, nil, 0
+		table.clear(why); table.clear(bonus); lastGuess, huntEnd, wasHunt = nil, nil, false
 		log("misi baru")
 		refresh()
 	end
@@ -1091,7 +1120,7 @@ local function tick()
 		end
 		lastPos, lastT = pos, t
 		fast = (now and speed > 18) and fast + 1 or 0
-		if fast >= 4 then clue("Oni", "Lari kencang saat hunt") end
+		if fast == 4 then log(("lari kencang saat hunt: %.1f"):format(speed)) end
 		if state.esp then
 			local me = LP.Character
 			local dist = me and (me:GetPivot().Position - g:GetPivot().Position).Magnitude or 0
