@@ -768,12 +768,21 @@ table.sort(names)
 -- marked: nil = belum, true = diketuk, "auto" = otomatis, false = dibatalkan user
 local marked, evBtn, lastFound = {}, {}, nil
 local listBox
+local hint, hintBtn = {}, {}
+local TRAITS = {{"Wraith", "Energi cepat habis, gak mau injak garam"},{"Spirit", "Bisa ganti warna api lilin"},{"Ghoul", "Ngamuk kalau dengar orang ngomong"},{"Phantom", "Kedip pelan saat hunt, cepat saat tak terlihat"},{"Shadow", "Suhu hampir gak berubah, takut senter/lentera"},{"Demon", "Sering hunt, salib lebih ampuh"},{"Specter", "Lebih cepat dekat ruang favorit, matikan alat"},{"Entity", "Bisa teleport, teleport barang lalu lempar"},{"Doppelganger", "Sering keliaran, bisa tiru hantu lain"},{"Banshee", "Sering pecahin kaca, teriakan khas saat hunt"},{"Wretch", "Gak hunt dekat api, makin cepat kalau energi rendah"},{"Nightmare", "Halusinasi, sering hunt di gelap"},{"Leviathan", "Alat kedip dan lampu mati di luar hunt"},{"Oni", "Lari kencang saat hunt, sering nampak"},{"Umbra", "Gak ada suara langkah, lambat di ruang terang"},{"Wisp", "Bisa lewat api, hunt cuma di ruang favorit"},{"Revenant", "Jeda hunt pendek, istirahat setelah bunuh"},{"Siren", "Bikin pemain lambat, senandung di spirit box"},{"Dybbuk", "Lempar mayat, jatuhin barang dari tangan"},{"Dullahan", "Tanpa kepala di foto, makin cepat saat lihat target"},{"Vesper", "Berburu pakai suara, nembus dinding"},{"Keres", "Melambat tiap bunuh, incar energi terendah"},{"Vex", "Tak terlihat di LIDAR, nembus dinding"},{"Ravager", "Lempar banyak barang sekaligus"},{"Aswang", "Makin cepat tiap bunuh, lambat di garam"},{"Eidolon", "Nampak di foto walau tak terlihat, difoto jadi hunt"},{"Draugr", "Garam cuma melambatkan, incar energi tertinggi"}}
 local function refresh()
 	for e, b in pairs(evBtn) do
 		b.Text = (marked[e] and "✅ " or "") .. e .. (marked[e] == "auto" and " (auto)" or "")
 		b.BackgroundColor3 = marked[e] and Color3.fromRGB(40, 170, 80) or ACTIVE
 	end
 	local lines, fit = {}, {}
+	for _, v in ipairs(TRAITS) do
+		local b = hintBtn[v[1]]
+		if b then
+			b.Text = (hint[v[1]] and "⭐ " or "") .. v[1] .. (hint[v[1]] == "auto" and " (auto)" or "") .. "\n" .. v[2]
+			b.BackgroundColor3 = hint[v[1]] and Color3.fromRGB(170, 130, 30) or ACTIVE
+		end
+	end
 	for _, n in ipairs(names) do
 		local ok = true
 		for e, v in pairs(marked) do
@@ -781,7 +790,7 @@ local function refresh()
 		end
 		if ok then
 			fit[#fit + 1] = n
-			lines[#lines + 1] = "<b>" .. n .. "</b>"
+			lines[#lines + 1] = "<b>" .. (hint[n] and "⭐ " or "") .. n .. "</b>"
 		else
 			lines[#lines + 1] = '<font color="#6b6f7a"><s>' .. n .. "</s></font>"
 		end
@@ -805,8 +814,18 @@ for _, e in ipairs(EVIDENCE) do
 		refresh()
 	end)
 end
-smallBtn("Reset Bukti", function() table.clear(marked); refresh() end)
+smallBtn("Reset Bukti", function() table.clear(marked); table.clear(hint); refresh() end)
 listBox = textBox(section(right, "Daftar Hantu", true))
+local traitSec = section(right, "Ciri Alami")
+for _, v in ipairs(TRAITS) do
+	local x = mk("TextButton", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = ACTIVE, BorderSizePixel = 0, TextColor3 = TXT, Font = FONT, TextSize = 11,
+		TextWrapped = true, Text = v[1]}, traitSec)
+	corner(x, 7)
+	mk("UIPadding", {PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5)}, x)
+	hintBtn[v[1]] = x
+	x.Activated:Connect(function() hint[v[1]] = not hint[v[1]]; refresh() end)
+end
 refresh()
 local function auto(e)
 	if marked[e] == nil then
@@ -957,11 +976,39 @@ local function mark(obj, text, color)
 end
 
 local alive, lastGhost, hunting = true, nil, false
+local lastPos, lastT
+local itemPos, born, fast = {}, os.clock(), 0
+local function clue(n, why)
+	if hint[n] == nil then
+		hint[n] = "auto"
+		notify("Kemungkinan " .. n, why)
+		refresh()
+	end
+end
+local function nearPlayer(p)
+	for _, pl in ipairs(Players:GetPlayers()) do
+		local c = pl.Character
+		if c and (c:GetPivot().Position - p).Magnitude < 10 then return true end
+	end
+	return false
+end
+local function watchItems()
+	local f, moved = Workspace:FindFirstChild("Items"), 0
+	for _, o in ipairs(f and f:GetChildren() or {}) do
+		local p = o:GetPivot().Position
+		local old = itemPos[o]
+		itemPos[o] = p
+		if old and (p - old).Magnitude > 2 and not nearPlayer(p) then moved += 1 end
+	end
+	if moved >= 3 and os.clock() - born > 15 then clue("Ravager", "Banyak barang gerak bareng") end
+end
 local function tick()
 	local g = ghost()
 	if g ~= lastGhost then -- misi baru
 		lastGhost = g
-		table.clear(marked); table.clear(saved); refresh()
+		table.clear(marked); table.clear(saved); table.clear(hint); table.clear(itemPos)
+		born, fast, lastPos = os.clock(), 0, nil
+		refresh()
 	end
 	for _, m in pairs(marks) do m.used = false end
 	if g then
@@ -971,11 +1018,21 @@ local function tick()
 		local now = g:GetAttribute("Hunting") == true
 		if now and not hunting then notify("AWAS", "Hantu sedang berburu!") end
 		hunting = now
+		local pos, t = g:GetPivot().Position, os.clock()
+		local speed = 0
+		if lastPos and t > lastT then
+			local moved = ((pos - lastPos) * Vector3.new(1, 0, 1)).Magnitude
+			if moved < 40 then speed = moved / (t - lastT)
+			elseif not now and os.clock() - born > 15 then clue("Entity", "Hantu pindah mendadak") end
+		end
+		lastPos, lastT = pos, t
+		fast = (now and speed > 18) and fast + 1 or 0
+		if fast >= 4 then clue("Oni", "Lari kencang saat hunt") end
 		if state.esp then
 			local me = LP.Character
 			local dist = me and (me:GetPivot().Position - g:GetPivot().Position).Magnitude or 0
-			mark(g, ("TARGET • %s\n%s • %d studs"):format(now and "HUNT" or "IDLE", a("FavoriteRoom"),
-				math.floor(dist)), now and Color3.fromRGB(255, 70, 70) or Color3.fromRGB(80, 230, 120))
+			mark(g, ("TARGET • %s\n%s • %d studs • %.1f"):format(now and "HUNT" or "IDLE", a("CurrentRoom"),
+				math.floor(dist), speed), now and Color3.fromRGB(255, 70, 70) or Color3.fromRGB(80, 230, 120))
 			local m = marks[g]
 			m.l.TextColor3 = now and Color3.fromRGB(255, 70, 70) or Color3.fromRGB(80, 230, 120)
 			m.h.FillColor, m.h.OutlineColor = m.l.TextColor3, m.l.TextColor3
@@ -985,6 +1042,7 @@ local function tick()
 		info.Text = "Hantu belum ada (masuk misi dulu)"
 	end
 	autos(g)
+	if g then watchItems() end
 	if state.item then
 		for _, o in ipairs(itemList()) do mark(o, itemName(o), Color3.fromRGB(255, 200, 60)) end
 	end
