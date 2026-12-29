@@ -401,7 +401,7 @@ end
 ----------------------------------------------------------------
 -- Komponen (gaya baris: judul + deskripsi + kontrol di kanan)
 ----------------------------------------------------------------
-local function section(page, title)
+local function section(page, title, startOpen)
 	local card = mk("Frame", {
 		Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = CARD, BorderSizePixel = 0,
 	}, page)
@@ -422,9 +422,9 @@ local function section(page, title)
 	local body = mk("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 2}, card)
 	mk("UIListLayout", {Padding = UDim.new(0, 5)}, body)
 	mk("UIPadding", {PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6)}, body)
-	local open = false
-	body.Visible = false
-	chev.Text = "▶"
+	local open = startOpen == true
+	body.Visible = open
+	chev.Text = open and "▼" or "▶"
 	head.Activated:Connect(function()
 		open = not open
 		body.Visible = open
@@ -682,9 +682,10 @@ local function buildProfile()
 end
 buildProfile()
 end
-local pHantu  = newPage("Hantu")
-local pTp     = newPage("Teleport")
-local pVisual = newPage("Visual")
+local pEvi = newPage("Evidence")
+local pExo = newPage("Exorcist")
+local pTp  = newPage("Teleport")
+local pEsp = newPage("ESP")
 
 local state, marks, saved = {}, {}, {}
 local function ghost() return Workspace:FindFirstChild("Ghost") end
@@ -703,33 +704,64 @@ local function textBox(body)
 end
 
 -- Halaman Hantu
-local info = textBox(section(pHantu, "Info Hantu"))
-local evSec = section(pHantu, "Bukti")
+local cols = mk("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+	BackgroundTransparency = 1}, pEvi)
+local function column(x)
+	local c = mk("Frame", {Size = UDim2.new(0.5, -4, 0, 0), Position = UDim2.new(x, x > 0 and 4 or 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1}, cols)
+	mk("UIListLayout", {Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder}, c)
+	return c
+end
+local left, right = column(0), column(0.5)
+local info = textBox(section(left, "Info Hantu", true))
+local temps = textBox(section(left, "Suhu Ruang", true))
+local evSec = section(right, "Bukti", true)
 
 local EVIDENCE = {"EMF Level 5", "Handprints", "Spirit Box", "Ghost Orb", "Freezing Temperatures",
 	"Ghost Writing", "Laser Projector", "Wither"}
 local function norm(s) return (tostring(s):lower():gsub("[^%w]", "")) end
 local wanted = {}
 for _, e in ipairs(EVIDENCE) do wanted[norm(e)] = e end
-local function scan(t, out, seen)
-	if seen[t] then return end
+-- Game menyimpan bukti sebagai nomor; artinya dibaca dari EvidenceTypes
+local RSt = game:GetService("ReplicatedStorage")
+local idName, raw = {}, {}
+local function readTypes(t, seen, depth)
+	if seen[t] or depth > 5 then return end
 	seen[t] = true
 	for k, v in pairs(t) do
-		for _, x in ipairs({k, v}) do
-			if type(x) == "string" and wanted[norm(x)] and v ~= false then out[wanted[norm(x)]] = true end
-			if type(x) == "table" then scan(x, out, seen) end
+		raw[#raw + 1] = string.rep("  ", depth) .. tostring(k) .. " = " .. tostring(v)
+		if type(v) == "table" then
+			local n = wanted[norm(v.Name or v.DisplayName or k)]
+			local id = v.Id or v.ID or v.Index or (type(k) == "number" and k)
+			if n and type(id) == "number" then idName[id] = n end
+			readTypes(v, seen, depth + 1)
+		elseif type(v) == "number" and wanted[norm(k)] then
+			idName[v] = wanted[norm(k)]
+		elseif type(k) == "number" and type(v) == "string" and wanted[norm(v)] then
+			idName[k] = wanted[norm(v)]
 		end
 	end
 end
+pcall(function()
+	local data = require(RSt:FindFirstChild("EvidenceTypes", true))
+	if type(data) == "table" then readTypes(data, {}, 0) end
+end)
+local mapped = 0
+for _ in pairs(idName) do mapped += 1 end
 local ghosts, names = {}, {}
-local folder = game:GetService("ReplicatedStorage"):FindFirstChild("GhostTypes", true)
-for _, m in ipairs(folder and folder:GetChildren() or {}) do
-	local out = {}
-	pcall(function()
-		local data = require(m)
-		if type(data) == "table" then scan(data, out, {}) end
-	end)
-	if next(out) then ghosts[m.Name] = out; names[#names + 1] = m.Name end
+if mapped >= 8 then
+	local folder = RSt:FindFirstChild("GhostTypes", true)
+	for _, m in ipairs(folder and folder:GetChildren() or {}) do
+		local out = {}
+		pcall(function()
+			for _, id in pairs(require(m).Evidence) do
+				if idName[id] then out[idName[id]] = true end
+			end
+		end)
+		if next(out) then ghosts[m.Name] = out; names[#names + 1] = m.Name end
+	end
+elseif writefile then
+	pcall(writefile, "CULEX_bukti.txt", "terbaca " .. mapped .. "\n" .. table.concat(raw, "\n"))
 end
 table.sort(names)
 
@@ -738,7 +770,7 @@ local marked, evBtn, lastFound = {}, {}, nil
 local listBox
 local function refresh()
 	for e, b in pairs(evBtn) do
-		b.Text = marked[e] and (marked[e] == "auto" and "✅ Auto" or "✅ Ada") or "Belum"
+		b.Text = (marked[e] and "✅ " or "") .. e .. (marked[e] == "auto" and " (auto)" or "")
 		b.BackgroundColor3 = marked[e] and Color3.fromRGB(40, 170, 80) or ACTIVE
 	end
 	local lines, fit = {}, {}
@@ -755,19 +787,26 @@ local function refresh()
 		end
 	end
 	listBox.Text = #names > 0 and (("Sisa %d jenis\n"):format(#fit) .. table.concat(lines, "\n"))
-		or "Daftar bukti hantu tidak kebaca dari game."
+		or "Nomor bukti belum kebaca. Kirim file CULEX_bukti.txt."
 	local found = #fit == 1 and fit[1] or nil
 	if found and found ~= lastFound then notify("Hantu ketemu", found) end
 	lastFound = found
 end
+local function smallBtn(text, fn)
+	local x = mk("TextButton", {Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = ACTIVE, BorderSizePixel = 0,
+		Text = text, TextColor3 = TXT, Font = FONT, TextSize = 11, TextWrapped = true}, evSec)
+	corner(x, 7)
+	x.Activated:Connect(fn)
+	return x
+end
 for _, e in ipairs(EVIDENCE) do
-	evBtn[e] = actionBtn(evSec, e, "Ketuk untuk centang / batal", "Belum", function()
+	evBtn[e] = smallBtn(e, function()
 		marked[e] = not marked[e]
 		refresh()
 	end)
 end
-actionBtn(evSec, "Reset Bukti", "Kosongkan semua centang", "Reset", function() table.clear(marked); refresh() end)
-listBox = textBox(section(pHantu, "Daftar Hantu"))
+smallBtn("Reset Bukti", function() table.clear(marked); refresh() end)
+listBox = textBox(section(right, "Daftar Hantu", true))
 refresh()
 local function auto(e)
 	if marked[e] == nil then
@@ -804,7 +843,7 @@ local function itemList()
 	if key then t[#t + 1] = key end
 	return t
 end
-local tps = section(pTp, "Teleport")
+local tps = section(pTp, "Teleport", true)
 actionBtn(tps, "Ruang Favorit Hantu", "Pindah ke ruang hantu", "Pergi", function()
 	local g = ghost()
 	tp(g and roomCenter(g:GetAttribute("FavoriteRoom")))
@@ -833,15 +872,61 @@ local function bright(on)
 		oldLight = nil
 	end
 end
-local vis = section(pVisual, "Visual")
-toggle(vis, "ESP Hantu", "Info di atas hantu, tembus tembok", function(v) state.esp = v end)
-toggle(vis, "Hantu Terlihat", "Hanya di layar kamu", function(v)
+local exo = section(pExo, "Exorcist", true)
+toggle(exo, "Infinite Stamina", "Stamina tidak habis", function(v) state.stamina = v end)
+toggle(exo, "Fullbright", "Hilangkan gelap", function(v) state.bright = v; bright(v) end)
+toggle(exo, "Auto Fuse", "Nyalakan sekring", function(v) state.fuse = v end)
+toggle(exo, "Auto Shoot Ghost", "Pegang senapan garam", function(v) state.shoot = v end)
+toggle(exo, "Auto Picture Ghost", "Pegang kamera foto", function(v) state.photo = v end)
+local esp = section(pEsp, "ESP", true)
+toggle(esp, "ESP Target", "Status HUNT / IDLE", function(v) state.esp = v end)
+toggle(esp, "Target Terlihat", "Hanya di layar kamu", function(v)
 	state.show = v
 	if not v then restoreGhost() end
 end)
-toggle(vis, "ESP Barang", "Alat bukti, kunci, benda terkutuk", function(v) state.item = v end)
-toggle(vis, "Layar Terang", "Hilangkan gelap", function(v) state.bright = v; bright(v) end)
-local temps = textBox(section(pVisual, "Suhu Ruangan"))
+toggle(esp, "ESP Barang", "Alat bukti, kunci, benda terkutuk", function(v) state.item = v end)
+
+local RStore = game:GetService("ReplicatedStorage")
+local function remote(name) return RStore:FindFirstChild(name, true) end
+local maxStamina = 50
+track(RS.Heartbeat:Connect(function()
+	local c = LP:GetAttribute("Stamina")
+	if type(c) == "number" then
+		if c > maxStamina then maxStamina = c end
+		if state.stamina and c < maxStamina then LP:SetAttribute("Stamina", maxStamina) end
+	end
+end))
+local last = {}
+local function every(key, sec)
+	if os.clock() - (last[key] or 0) < sec then return false end
+	last[key] = os.clock()
+	return true
+end
+local function aim(g)
+	local cam = Workspace.CurrentCamera
+	cam.CFrame = CFrame.lookAt(cam.CFrame.Position, g:GetPivot().Position)
+end
+local function autos(g)
+	if state.fuse and every("fuse", 5) then
+		local box = Workspace:FindFirstChild("FuseBox", true)
+		local r = remote("ToggleFuseBox")
+		if box and r and box:GetAttribute("Enabled") == false then r:FireServer() end
+	end
+	local me = LP.Character
+	if not g or not me then return end
+	local dist = (me:GetPivot().Position - g:GetPivot().Position).Magnitude
+	if state.shoot and dist < 25 and g:GetAttribute("Hunting") == true and every("shoot", 2) then
+		local r = remote("FireSaltShotgun")
+		if r then aim(g); r:FireServer() end
+	end
+	if state.photo and dist < 30 and g:GetAttribute("PhotoRewardAvailable") == true and every("photo", 4) then
+		local r = remote("TakePhotoWithCamera")
+		if r then
+			aim(g)
+			task.spawn(function() pcall(function() r:InvokeServer() end) end)
+		end
+	end
+end
 
 track(RS.RenderStepped:Connect(function()
 	local v = state.show and ghost() and ghost():FindFirstChild("VisibleParts")
@@ -889,13 +974,17 @@ local function tick()
 		if state.esp then
 			local me = LP.Character
 			local dist = me and (me:GetPivot().Position - g:GetPivot().Position).Magnitude or 0
-			mark(g, ("HANTU | %s (%s, %s)\n%d studs"):format(a("FavoriteRoom"), a("Gender"), a("Age"),
-				math.floor(dist)), Color3.fromRGB(255, 80, 80))
+			mark(g, ("TARGET • %s\n%s • %d studs"):format(now and "HUNT" or "IDLE", a("FavoriteRoom"),
+				math.floor(dist)), now and Color3.fromRGB(255, 70, 70) or Color3.fromRGB(80, 230, 120))
+			local m = marks[g]
+			m.l.TextColor3 = now and Color3.fromRGB(255, 70, 70) or Color3.fromRGB(80, 230, 120)
+			m.h.FillColor, m.h.OutlineColor = m.l.TextColor3, m.l.TextColor3
 		end
 		if g:GetAttribute("LaserVisible") == true then auto("Laser Projector") end
 	else
 		info.Text = "Hantu belum ada (masuk misi dulu)"
 	end
+	autos(g)
 	if state.item then
 		for _, o in ipairs(itemList()) do mark(o, itemName(o), Color3.fromRGB(255, 200, 60)) end
 	end
