@@ -714,6 +714,7 @@ local function column(x)
 end
 local left, right = column(0), column(0.5)
 local info = textBox(section(left, "Info Hantu", true))
+local guessBox = textBox(section(left, "Tebakan", true))
 local temps = textBox(section(left, "Suhu Ruang", true))
 local evSec = section(right, "Bukti", true)
 
@@ -769,6 +770,12 @@ table.sort(names)
 local marked, evBtn, lastFound = {}, {}, nil
 local listBox
 local hint, hintBtn = {}, {}
+local why, logs, lastGuess = {}, {}, nil
+local logFile = "CULEX_log_" .. os.time() .. ".txt"
+local function log(text)
+	logs[#logs + 1] = os.date("%H:%M:%S") .. " " .. text
+	if writefile then pcall(writefile, logFile, table.concat(logs, "\n")) end
+end
 local TRAITS = {{"Wraith", "Energi cepat habis, gak mau injak garam"},{"Spirit", "Bisa ganti warna api lilin"},{"Ghoul", "Ngamuk kalau dengar orang ngomong"},{"Phantom", "Kedip pelan saat hunt, cepat saat tak terlihat"},{"Shadow", "Suhu hampir gak berubah, takut senter/lentera"},{"Demon", "Sering hunt, salib lebih ampuh"},{"Specter", "Lebih cepat dekat ruang favorit, matikan alat"},{"Entity", "Bisa teleport, teleport barang lalu lempar"},{"Doppelganger", "Sering keliaran, bisa tiru hantu lain"},{"Banshee", "Sering pecahin kaca, teriakan khas saat hunt"},{"Wretch", "Gak hunt dekat api, makin cepat kalau energi rendah"},{"Nightmare", "Halusinasi, sering hunt di gelap"},{"Leviathan", "Alat kedip dan lampu mati di luar hunt"},{"Oni", "Lari kencang saat hunt, sering nampak"},{"Umbra", "Gak ada suara langkah, lambat di ruang terang"},{"Wisp", "Bisa lewat api, hunt cuma di ruang favorit"},{"Revenant", "Jeda hunt pendek, istirahat setelah bunuh"},{"Siren", "Bikin pemain lambat, senandung di spirit box"},{"Dybbuk", "Lempar mayat, jatuhin barang dari tangan"},{"Dullahan", "Tanpa kepala di foto, makin cepat saat lihat target"},{"Vesper", "Berburu pakai suara, nembus dinding"},{"Keres", "Melambat tiap bunuh, incar energi terendah"},{"Vex", "Tak terlihat di LIDAR, nembus dinding"},{"Ravager", "Lempar banyak barang sekaligus"},{"Aswang", "Makin cepat tiap bunuh, lambat di garam"},{"Eidolon", "Nampak di foto walau tak terlihat, difoto jadi hunt"},{"Draugr", "Garam cuma melambatkan, incar energi tertinggi"}}
 local function refresh()
 	for e, b in pairs(evBtn) do
@@ -797,9 +804,34 @@ local function refresh()
 	end
 	listBox.Text = #names > 0 and (("Sisa %d jenis\n"):format(#fit) .. table.concat(lines, "\n"))
 		or "Nomor bukti belum kebaca. Kirim file CULEX_bukti.txt."
-	local found = #fit == 1 and fit[1] or nil
-	if found and found ~= lastFound then notify("Hantu ketemu", found) end
-	lastFound = found
+	local scores = {}
+	for _, v in ipairs(TRAITS) do
+		local n = v[1]
+		local ev = ghosts[n]
+		local score, ok = hint[n] == true and 3 or hint[n] == "auto" and 2 or 0, true
+		for e, m in pairs(marked) do
+			if m then
+				if ev and ev[e] then score += 1 elseif ev then ok = false end
+			end
+		end
+		if ok and score > 0 then scores[#scores + 1] = {n, score} end
+	end
+	table.sort(scores, function(x, y)
+		if x[2] ~= y[2] then return x[2] > y[2] end
+		return x[1] < y[1]
+	end)
+	local text = {}
+	for i = 1, math.min(3, #scores) do
+		local n = scores[i][1]
+		text[i] = ("%d. <b>%s</b> (nilai %d)\n%s"):format(i, n, scores[i][2], why[n] or "cocok dengan bukti")
+	end
+	guessBox.Text = #text > 0 and table.concat(text, "\n") or "Belum ada petunjuk"
+	local top, second = scores[1], scores[2]
+	local found = nil
+	if #fit == 1 then found = fit[1]
+	elseif top and top[2] >= 2 and top[2] - (second and second[2] or 0) >= 2 then found = top[1] end
+	if found and found ~= lastGuess then notify("Tebakan", found); log("tebakan: " .. found) end
+	lastGuess = found
 end
 local function smallBtn(text, fn)
 	local x = mk("TextButton", {Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = ACTIVE, BorderSizePixel = 0,
@@ -814,7 +846,7 @@ for _, e in ipairs(EVIDENCE) do
 		refresh()
 	end)
 end
-smallBtn("Reset Bukti", function() table.clear(marked); table.clear(hint); refresh() end)
+smallBtn("Reset Bukti", function() table.clear(marked); table.clear(hint); table.clear(why); lastGuess = nil; refresh() end)
 listBox = textBox(section(right, "Daftar Hantu", true))
 local traitSec = section(right, "Ciri Alami")
 for _, v in ipairs(TRAITS) do
@@ -824,9 +856,22 @@ for _, v in ipairs(TRAITS) do
 	corner(x, 7)
 	mk("UIPadding", {PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5)}, x)
 	hintBtn[v[1]] = x
-	x.Activated:Connect(function() hint[v[1]] = not hint[v[1]]; refresh() end)
+	x.Activated:Connect(function()
+		hint[v[1]] = not hint[v[1]]
+		why[v[1]] = hint[v[1]] and v[2] or nil
+		log((hint[v[1]] and "centang " or "batal ") .. v[1])
+		refresh()
+	end)
 end
 refresh()
+local obs = section(right, "Pengamatan Cepat", true)
+for _, o in ipairs({{"Cross terbang muter", "Demon"}, {"Api berwarna biru", "Spirit"}}) do
+	actionBtn(obs, o[1], o[2], "Lihat", function()
+		hint[o[2]], why[o[2]] = true, o[1]
+		log("lihat: " .. o[1])
+		refresh()
+	end)
+end
 local function auto(e)
 	if marked[e] == nil then
 		marked[e] = "auto"
@@ -978,10 +1023,11 @@ end
 local alive, lastGhost, hunting = true, nil, false
 local lastPos, lastT
 local itemPos, born, fast = {}, os.clock(), 0
-local function clue(n, why)
+local function clue(n, reason)
 	if hint[n] == nil then
-		hint[n] = "auto"
-		notify("Kemungkinan " .. n, why)
+		hint[n], why[n] = "auto", reason
+		log("auto " .. n .. ": " .. reason)
+		notify("Kemungkinan " .. n, reason)
 		refresh()
 	end
 end
@@ -991,6 +1037,22 @@ local function nearPlayer(p)
 		if c and (c:GetPivot().Position - p).Magnitude < 10 then return true end
 	end
 	return false
+end
+local wasHunt, huntEnd = false, nil
+local function watchHunt(g)
+	local now = g:GetAttribute("Hunting") == true
+	if now ~= wasHunt then
+		local room, fav = tostring(g:GetAttribute("CurrentRoom")), tostring(g:GetAttribute("FavoriteRoom"))
+		if now then
+			local gap = huntEnd and os.clock() - huntEnd
+			log(("hunt mulai di %s (favorit %s), jeda %s"):format(room, fav, gap and math.floor(gap) or "-"))
+			if gap and gap < 45 then clue("Demon", "Jeda hunt pendek"); clue("Revenant", "Jeda hunt pendek") end
+		else
+			huntEnd = os.clock()
+			log("hunt selesai")
+		end
+		wasHunt = now
+	end
 end
 local function watchItems()
 	local f, moved = Workspace:FindFirstChild("Items"), 0
@@ -1008,6 +1070,8 @@ local function tick()
 		lastGhost = g
 		table.clear(marked); table.clear(saved); table.clear(hint); table.clear(itemPos)
 		born, fast, lastPos = os.clock(), 0, nil
+		table.clear(why); lastGuess, huntEnd, wasHunt = nil, nil, false
+		log("misi baru")
 		refresh()
 	end
 	for _, m in pairs(marks) do m.used = false end
@@ -1042,7 +1106,7 @@ local function tick()
 		info.Text = "Hantu belum ada (masuk misi dulu)"
 	end
 	autos(g)
-	if g then watchItems() end
+	if g then watchItems(); watchHunt(g) end
 	if state.item then
 		for _, o in ipairs(itemList()) do mark(o, itemName(o), Color3.fromRGB(255, 200, 60)) end
 	end
