@@ -171,14 +171,14 @@ mk("Frame", {Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), Ba
 makeLogo(Top, 26, UDim2.fromOffset(10, 5))
 mk("TextLabel", {
 	Size = UDim2.fromOffset(64, 36), Position = UDim2.fromOffset(42, 0), BackgroundTransparency = 1,
-	Text = "CULEX", TextColor3 = ACC, Font = FONTB, TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left,
+	Text = "CulexHUB", TextColor3 = ACC, Font = FONTB, TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left,
 }, Top)
 mk("TextLabel", {
-	Size = UDim2.fromOffset(46, 36), Position = UDim2.fromOffset(106, 2), BackgroundTransparency = 1,
+	Size = UDim2.fromOffset(46, 36), Position = UDim2.fromOffset(146, 2), BackgroundTransparency = 1,
 	Text = "v1.0.0", TextColor3 = MUT, Font = FONTB, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left,
 }, Top)
 local pingPill = mk("TextLabel", {
-	Size = UDim2.fromOffset(88, 20), Position = UDim2.fromOffset(156, 8), BackgroundColor3 = Color3.fromRGB(230, 150, 30),
+	Size = UDim2.fromOffset(88, 20), Position = UDim2.fromOffset(196, 8), BackgroundColor3 = Color3.fromRGB(230, 150, 30),
 	Text = "Ping: --", TextColor3 = Color3.fromRGB(15, 15, 15), Font = FONTB, TextSize = 11,
 }, Top)
 corner(pingPill, 10)
@@ -237,7 +237,7 @@ do
 	makeLogo(Bubble, 26, UDim2.fromOffset(54, 9))
 	mk("TextLabel", {
 		Size = UDim2.new(1, -92, 1, 0), Position = UDim2.fromOffset(90, 0), BackgroundTransparency = 1,
-		Text = "CULEX", TextColor3 = TXT, Font = FONTB, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Left,
+		Text = "CulexHUB", TextColor3 = TXT, Font = FONTB, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Left,
 	}, Bubble)
 	local openB = mk("TextButton", {
 		Size = UDim2.new(1, -44, 1, 0), Position = UDim2.fromOffset(44, 0), BackgroundTransparency = 1, Text = "",
@@ -1058,7 +1058,7 @@ local function watchHunt(g)
 	end
 end
 -- Tulisan suara dari game, contoh: "Glass clatters, close"
-local heard, glass = {}, 0
+local heard = {}
 local function caption(text)
 	local l = text:gsub("<[^>]->", ""):lower()
 	if not (l:find(", very close") or l:find(", close") or l:find(", nearby") or l:find(", far")) then return end
@@ -1066,14 +1066,6 @@ local function caption(text)
 	if os.clock() - (heard[what] or -10) < 4 then return end
 	heard[what] = os.clock()
 	log("suara: " .. l)
-	if what:find("glass") then
-		glass += 1
-		if glass == 3 then clue("Banshee", "Kaca pecah berkali-kali") end
-	elseif (what:find("wail") or what:find("scream") or what:find("shriek")) and wasHunt and not bonus.Banshee then
-		bonus.Banshee = 1
-		why.Banshee = (why.Banshee and why.Banshee .. ", " or "") .. "teriakan saat hunt"
-		refresh()
-	end
 end
 local function hook(o)
 	if not o:IsA("TextLabel") or o:IsDescendantOf(gui) then return end
@@ -1098,7 +1090,7 @@ local function tick()
 	if g ~= lastGhost then -- misi baru
 		lastGhost = g
 		table.clear(marked); table.clear(saved); table.clear(hint); table.clear(itemPos)
-		born, fast, lastPos, glass = os.clock(), 0, nil, 0
+		born, fast, lastPos = os.clock(), 0, nil
 		table.clear(why); table.clear(bonus); lastGuess, huntEnd, wasHunt = nil, nil, false
 		log("misi baru")
 		refresh()
@@ -1219,3 +1211,29 @@ yesB.Activated:Connect(function()
 end)
 
 showTab("Profil")
+
+-- Tata letak CulexHUB: tab di atas, jendela ringkas
+do
+	local vp = Workspace.CurrentCamera.ViewportSize
+	Main.Size = UDim2.fromOffset(math.min(470, vp.X - 40), math.min(290, vp.Y - 60))
+	Side.Size, Side.Position = UDim2.new(1, -16, 0, 34), UDim2.fromOffset(8, 4)
+	for _, c in ipairs(Side:GetChildren()) do
+		if c:IsA("GuiObject") and c ~= SideScroll then c.Visible = false end
+	end
+	SideScroll.Size, SideScroll.Position = UDim2.fromScale(1, 1), UDim2.new()
+	SideScroll.ScrollingDirection = Enum.ScrollingDirection.X
+	SideScroll.AutomaticCanvasSize = Enum.AutomaticSize.X
+	SideScroll.CanvasSize, SideScroll.ScrollBarThickness = UDim2.new(), 0
+	local list = SideScroll:FindFirstChildOfClass("UIListLayout")
+	if list then list.FillDirection, list.Padding = Enum.FillDirection.Horizontal, UDim.new(0, 6) end
+	local pad = SideScroll:FindFirstChildOfClass("UIPadding")
+	if pad then pad:Destroy() end
+	for _, t in pairs(tabBtns) do
+		t.btn.Size = UDim2.new(0, 86, 1, 0)
+		t.btn.TextXAlignment = Enum.TextXAlignment.Center
+		local p = t.btn:FindFirstChildOfClass("UIPadding")
+		if p then p:Destroy() end
+		t.bar.Size, t.bar.Position = UDim2.new(0.6, 0, 0, 3), UDim2.new(0.2, 0, 1, -3)
+	end
+	Content.Position, Content.Size = UDim2.fromOffset(8, 44), UDim2.new(1, -16, 1, -50)
+end
