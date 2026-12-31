@@ -1,6 +1,15 @@
 local LOGO_ID = ""
 
-if game.GameId ~= 10583899353 then return end -- Rhythm System only
+if not game:IsLoaded() then game.Loaded:Wait() end
+do -- cek game lewat isi gamenya (bukan ID), jadi tetap jalan kalau ID game berubah
+	local R = game:GetService("ReplicatedStorage")
+	local m = R:WaitForChild("Modules", 20)
+	if not (R:WaitForChild("RemoteEvents", 20) and m and m:WaitForChild("SongConfigAdapter", 20)) then
+		warn("[CULEX] bukan game Rhythm System / isi game berubah. GameId " .. game.GameId .. " PlaceId " .. game.PlaceId)
+		pcall(function() game:GetService("StarterGui"):SetCore("SendNotification", {Title = "CULEX", Text = "Game tidak dikenali. GameId " .. game.GameId .. " · PlaceId " .. game.PlaceId, Duration = 10}) end)
+		return
+	end
+end
 if not game:IsLoaded() then game.Loaded:Wait() end
 local G = getgenv()
 if G.CULEX_RS and G.CULEX_RS.Unload then pcall(G.CULEX_RS.Unload) end
@@ -123,7 +132,7 @@ if LOGO ~= "" then
 else
 	th(inst("TextLabel", {Text = "C", FontFace = face(BOLD), TextSize = 20, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1)}, Av), "TextColor3", "clay")
 end
-th(inst("TextLabel", {Text = "CULEX RHYTHM  [v1.1]", FontFace = face(BOLD), TextSize = 18, BackgroundTransparency = 1,
+th(inst("TextLabel", {Text = "CULEX RHYTHM  [v1.2]", FontFace = face(BOLD), TextSize = 18, BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(64, 0), Size = UDim2.new(1, -110, 1, 0), TextXAlignment = Enum.TextXAlignment.Left}, Top), "TextColor3", "clay")
 local Hide = th(inst("TextButton", {Text = "–", FontFace = face(BOLD), TextSize = 22, BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5),
 	Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(32, 32), AutoButtonColor = false}, Top), "TextColor3", "muted")
@@ -781,4 +790,8 @@ if LOGO == "" then
 end
 
 end
-HubBody()
+local okBody, errBody = pcall(HubBody)
+if not okBody then
+	warn("[CULEX] error: " .. tostring(errBody))
+	notify("CULEX error", tostring(errBody), Color3.fromRGB(255, 80, 70))
+end
