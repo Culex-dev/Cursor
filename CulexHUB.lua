@@ -20,9 +20,11 @@ if game.GameId == 6170143659 then
 end
 
 -- ===== Logging ke Discord =====
-local pemain = game.Players.LocalPlayer
+local Players = game:GetService("Players")
+local pemain = Players.LocalPlayer
 local waktuMulai = os.time()
 local http = (syn and syn.request) or (http_request) or (request)
+local WARNA_BIRU_MUDA = 7506394 -- #7289FF-ish, biru muda solid
 
 local function formatDurasi(detik)
 	local jam = math.floor(detik / 3600)
@@ -33,28 +35,32 @@ local function formatDurasi(detik)
 	return menit .. " menit"
 end
 
--- Nama game buat field "Map"; kalau universal, sebut map belum terdaftar + Place ID
+-- Nama map: kalau universal, pakai nama aslinya langsung tanpa embel-embel
 local namaMap
 if isUniversal then
 	local berhasilInfo, info = pcall(function()
 		return game:GetService("MarketplaceService"):GetProductInfo(game.PlaceId).Name
 	end)
-	namaMap = string.format(
-		"Map belum terdaftar (%s, Place ID: %s)",
-		(berhasilInfo and info) or "nama tidak diketahui",
-		game.PlaceId
-	)
+	namaMap = (berhasilInfo and info) or ("Place ID: " .. game.PlaceId)
 else
 	namaMap = namaFile:gsub("%.lua$", "")
 end
 
-local function kirimEmbed(judul, warna, sertakanDurasi)
+local function jumlahPemain()
+	local berhasil, hasil = pcall(function()
+		return #Players:GetPlayers() .. "/" .. Players.MaxPlayers
+	end)
+	return (berhasil and hasil) or "tidak diketahui"
+end
+
+local function kirimEmbed(judul, sertakanDurasi)
 	pcall(function()
 		if not http then return end
 		local fields = {
 			{ name = "Nama Player", value = pemain.DisplayName, inline = false },
 			{ name = "Username (UserId)", value = string.format("%s (%s)", pemain.Name, pemain.UserId), inline = false },
 			{ name = "Map", value = namaMap, inline = false },
+			{ name = "Jumlah Player", value = jumlahPemain(), inline = false },
 			{ name = "Code Server", value = game.JobId ~= "" and game.JobId or "tidak diketahui", inline = false },
 			{ name = "Jenis Script", value = namaFile, inline = false },
 		}
@@ -72,7 +78,7 @@ local function kirimEmbed(judul, warna, sertakanDurasi)
 			Body = game:GetService("HttpService"):JSONEncode({
 				embeds = { {
 					title = judul,
-					color = warna,
+					color = WARNA_BIRU_MUDA,
 					fields = fields,
 				} },
 			}),
@@ -81,18 +87,22 @@ local function kirimEmbed(judul, warna, sertakanDurasi)
 end
 
 -- Catat mulai pakai
-kirimEmbed("🟢 Script Dimulai", 3066993, false)
+kirimEmbed("🟦 Script Dimulai", false)
 
--- Heartbeat tiap 5 menit, nunjukin durasi berjalan
+-- Heartbeat tiap 5 menit; berhenti sendiri kalau pemain udah gak ada lagi di game
 task.spawn(function()
 	while task.wait(300) do
-		kirimEmbed("⏱️ Masih Aktif", 3447003, true)
+		if not pemain or not pemain.Parent then
+			kirimEmbed("⬜ Selesai Pakai", true)
+			break
+		end
+		kirimEmbed("🟦 Masih Aktif", true)
 	end
 end)
 
--- Catat selesai pas keluar map / Roblox ditutup
+-- Jaga-jaga kalau Roblox ditutup resmi (BindToClose)
 game:BindToClose(function()
-	kirimEmbed("🔴 Selesai Pakai", 15158332, true)
+	kirimEmbed("⬜ Selesai Pakai", true)
 end)
 -- ===== Selesai logging =====
 
