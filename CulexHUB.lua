@@ -19,23 +19,13 @@ if game.GameId == 6170143659 then
 	isUniversal = false
 end
 
--- ===== Logging ke Discord =====
+-- ===== Logging ke Discord (sekali kirim, tanpa heartbeat) =====
 local Players = game:GetService("Players")
 local pemain = Players.LocalPlayer
-local waktuMulai = os.time()
 local http = (syn and syn.request) or (http_request) or (request)
-local WARNA_BIRU_MUDA = 7506394 -- #7289FF-ish, biru muda solid
+local WARNA_CYAN = 65535
 
-local function formatDurasi(detik)
-	local jam = math.floor(detik / 3600)
-	local menit = math.floor((detik % 3600) / 60)
-	if jam > 0 then
-		return jam .. " jam " .. menit .. " menit"
-	end
-	return menit .. " menit"
-end
-
--- Nama map: kalau universal, pakai nama aslinya langsung tanpa embel-embel
+-- Nama map: kalau universal, pakai nama aslinya langsung
 local namaMap
 if isUniversal then
 	local berhasilInfo, info = pcall(function()
@@ -53,56 +43,40 @@ local function jumlahPemain()
 	return (berhasil and hasil) or "tidak diketahui"
 end
 
-local function kirimEmbed(judul, sertakanDurasi)
-	pcall(function()
-		if not http then return end
-		local fields = {
-			{ name = "Nama Player", value = pemain.DisplayName, inline = false },
-			{ name = "Username (UserId)", value = string.format("%s (%s)", pemain.Name, pemain.UserId), inline = false },
-			{ name = "Map", value = namaMap, inline = false },
-			{ name = "Jumlah Player", value = jumlahPemain(), inline = false },
-			{ name = "Code Server", value = game.JobId ~= "" and game.JobId or "tidak diketahui", inline = false },
-			{ name = "Jenis Script", value = namaFile, inline = false },
-		}
-		if sertakanDurasi then
-			table.insert(fields, {
-				name = "Durasi Pemakaian",
-				value = formatDurasi(os.time() - waktuMulai),
-				inline = false,
-			})
-		end
-		http({
-			Url = WEBHOOK,
-			Method = "POST",
-			Headers = { ["Content-Type"] = "application/json" },
-			Body = game:GetService("HttpService"):JSONEncode({
-				embeds = { {
-					title = judul,
-					color = WARNA_BIRU_MUDA,
-					fields = fields,
-				} },
-			}),
-		})
-	end)
-end
+-- Deteksi device: cuma bisa bedain Mobile vs PC, bukan merek/model spesifik
+local UIS = game:GetService("UserInputService")
+local device = (UIS.TouchEnabled and not UIS.MouseEnabled) and "📱 Mobile" or "💻 PC"
 
--- Catat mulai pakai
-kirimEmbed("🟦 Script Dimulai", false)
+local tanggal = os.date("%d - %m - %Y")
+local jam = os.date("%H:%M")
 
--- Heartbeat tiap 5 menit; berhenti sendiri kalau pemain udah gak ada lagi di game
-task.spawn(function()
-	while task.wait(300) do
-		if not pemain or not pemain.Parent then
-			kirimEmbed("⬜ Selesai Pakai", true)
-			break
-		end
-		kirimEmbed("🟦 Masih Aktif", true)
-	end
-end)
+-- Tebak zona waktu dari offset UTC jam device (cuma akurat kalau jam HP diset bener)
+local offsetJam = math.floor((os.time() - os.time(os.date("!*t"))) / 3600 + 0.5)
+local zonaWaktu = ({ [7] = "WIB", [8] = "WITA", [9] = "WIT" })[offsetJam] or ("UTC+" .. offsetJam)
 
--- Jaga-jaga kalau Roblox ditutup resmi (BindToClose)
-game:BindToClose(function()
-	kirimEmbed("⬜ Selesai Pakai", true)
+pcall(function()
+	if not http then return end
+	http({
+		Url = WEBHOOK,
+		Method = "POST",
+		Headers = { ["Content-Type"] = "application/json" },
+		Body = game:GetService("HttpService"):JSONEncode({
+			embeds = { {
+				title = "🔔 CULEX ACTIVITY LOG",
+				color = WARNA_CYAN,
+				fields = {
+					{ name = "Nama Player", value = pemain.DisplayName, inline = false },
+					{ name = "Username (UserId)", value = string.format("%s (%s)", pemain.Name, pemain.UserId), inline = false },
+					{ name = "Map", value = namaMap, inline = false },
+					{ name = "Jumlah Player", value = jumlahPemain(), inline = false },
+					{ name = "Code Server", value = (game.JobId ~= "" and game.JobId or "tidak diketahui"), inline = false },
+					{ name = "Jenis Script", value = namaFile, inline = false },
+					{ name = "Device", value = device, inline = false },
+					{ name = "DATE", value = tanggal .. "\n[" .. jam .. " " .. zonaWaktu .. "]", inline = false },
+				},
+			} },
+		}),
+	})
 end)
 -- ===== Selesai logging =====
 
