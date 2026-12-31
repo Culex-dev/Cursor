@@ -22,52 +22,77 @@ end
 -- ===== Logging ke Discord =====
 local pemain = game.Players.LocalPlayer
 local waktuMulai = os.time()
-
-local function kirim(pesan)
-	pcall(function()
-		local http = (syn and syn.request) or (http_request) or (request)
-		if http then
-			http({
-				Url = WEBHOOK,
-				Method = "POST",
-				Headers = { ["Content-Type"] = "application/json" },
-				Body = game:GetService("HttpService"):JSONEncode({ content = pesan }),
-			})
-		end
-	end)
-end
+local http = (syn and syn.request) or (http_request) or (request)
 
 local function formatDurasi(detik)
-	return math.floor(detik / 60) .. " menit"
+	local jam = math.floor(detik / 3600)
+	local menit = math.floor((detik % 3600) / 60)
+	if jam > 0 then
+		return jam .. " jam " .. menit .. " menit"
+	end
+	return menit .. " menit"
 end
 
--- Nama game buat ditampilin di log; kalau universal, sebut "map belum terdaftar" + Place ID
-local namaGame
+-- Nama game buat field "Map"; kalau universal, sebut map belum terdaftar + Place ID
+local namaMap
 if isUniversal then
 	local berhasilInfo, info = pcall(function()
 		return game:GetService("MarketplaceService"):GetProductInfo(game.PlaceId).Name
 	end)
-	namaGame = string.format(
-		"map belum terdaftar (%s, Place ID: %s)",
+	namaMap = string.format(
+		"Map belum terdaftar (%s, Place ID: %s)",
 		(berhasilInfo and info) or "nama tidak diketahui",
 		game.PlaceId
 	)
 else
-	namaGame = namaFile:gsub("%.lua$", "")
+	namaMap = namaFile:gsub("%.lua$", "")
 end
 
-kirim(string.format(
-	"🟢 **%s** (UserId: %s) mulai pakai **%s** di **%s**",
-	pemain.Name, pemain.UserId, namaFile, namaGame
-))
+local function kirimEmbed(judul, warna, sertakanDurasi)
+	pcall(function()
+		if not http then return end
+		local fields = {
+			{ name = "Nama Player", value = pemain.DisplayName, inline = false },
+			{ name = "Username (UserId)", value = string.format("%s (%s)", pemain.Name, pemain.UserId), inline = false },
+			{ name = "Map", value = namaMap, inline = false },
+			{ name = "Code Server", value = game.JobId ~= "" and game.JobId or "tidak diketahui", inline = false },
+			{ name = "Jenis Script", value = namaFile, inline = false },
+		}
+		if sertakanDurasi then
+			table.insert(fields, {
+				name = "Durasi Pemakaian",
+				value = formatDurasi(os.time() - waktuMulai),
+				inline = false,
+			})
+		end
+		http({
+			Url = WEBHOOK,
+			Method = "POST",
+			Headers = { ["Content-Type"] = "application/json" },
+			Body = game:GetService("HttpService"):JSONEncode({
+				embeds = { {
+					title = judul,
+					color = warna,
+					fields = fields,
+				} },
+			}),
+		})
+	end)
+end
 
+-- Catat mulai pakai
+kirimEmbed("🟢 Script Dimulai", 3066993, false)
+
+-- Heartbeat tiap 5 menit, nunjukin durasi berjalan
 task.spawn(function()
 	while task.wait(300) do
-		kirim(string.format(
-			"⏱️ **%s** masih aktif di **%s** — sudah %s",
-			pemain.Name, namaGame, formatDurasi(os.time() - waktuMulai)
-		))
+		kirimEmbed("⏱️ Masih Aktif", 3447003, true)
 	end
+end)
+
+-- Catat selesai pas keluar map / Roblox ditutup
+game:BindToClose(function()
+	kirimEmbed("🔴 Selesai Pakai", 15158332, true)
 end)
 -- ===== Selesai logging =====
 
