@@ -175,7 +175,7 @@ mk("TextLabel", {
 }, Top)
 mk("TextLabel", {
 	Size = UDim2.fromOffset(46, 36), Position = UDim2.fromOffset(146, 2), BackgroundTransparency = 1,
-	Text = "v1.0.0", TextColor3 = MUT, Font = FONTB, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left,
+	Text = "v2.0.0", TextColor3 = MUT, Font = FONTB, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left,
 }, Top)
 local pingPill = mk("TextLabel", {
 	Size = UDim2.fromOffset(88, 20), Position = UDim2.fromOffset(196, 8), BackgroundColor3 = Color3.fromRGB(230, 150, 30),
@@ -253,7 +253,7 @@ btnMin.Activated:Connect(function() Main.Visible = false; Bubble.Visible = true 
 local Body = mk("Frame", {Size = UDim2.new(1, 0, 1, -36), Position = UDim2.fromOffset(0, 36), BackgroundTransparency = 1}, Main)
 
 -- Sidebar
-local SIDE_W = 0.24
+local SIDE_W = 0.3
 local Side = mk("Frame", {Size = UDim2.new(SIDE_W, 0, 1, 0), BackgroundColor3 = BG, BorderSizePixel = 0}, Body)
 mk("Frame", {Size = UDim2.new(0, 1, 1, 0), Position = UDim2.new(1, -1, 0, 0), BackgroundColor3 = LINE, BorderSizePixel = 0}, Side)
 
@@ -399,153 +399,70 @@ local function notify(title, text)
 end
 
 ----------------------------------------------------------------
--- Komponen (gaya baris: judul + deskripsi + kontrol di kanan)
+-- Komponen (gaya foto: kartu berjudul, baris, tombol ON/OFF)
 ----------------------------------------------------------------
-local function section(page, title, startOpen)
-	local card = mk("Frame", {
-		Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = CARD, BorderSizePixel = 0,
-	}, page)
-	corner(card, 10)
-	mk("UIStroke", {Color = LINE}, card)
-	mk("UIListLayout", {}, card)
-	local head = mk("TextButton", {Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, LayoutOrder = 1}, card)
-	local dot = mk("Frame", {Size = UDim2.fromOffset(3, 14), Position = UDim2.fromOffset(12, 10), BackgroundColor3 = ACC, BorderSizePixel = 0}, head)
-	corner(dot, 2)
-	mk("TextLabel", {
-		Size = UDim2.new(1, -60, 1, 0), Position = UDim2.fromOffset(24, 0), BackgroundTransparency = 1, Text = title,
-		TextColor3 = TXT, Font = FONTB, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left,
-	}, head)
-	local chev = mk("TextLabel", {
-		Size = UDim2.fromOffset(24, 34), Position = UDim2.new(1, -30, 0, 0), BackgroundTransparency = 1,
-		Text = "▼", TextColor3 = MUT, Font = FONT, TextSize = 10,
-	}, head)
-	local body = mk("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 2}, card)
-	mk("UIListLayout", {Padding = UDim.new(0, 5)}, body)
-	mk("UIPadding", {PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6)}, body)
-	local open = startOpen == true
-	body.Visible = open
-	chev.Text = open and "▼" or "▶"
-	head.Activated:Connect(function()
-		open = not open
-		body.Visible = open
-		chev.Text = open and "▼" or "▶"
-	end)
-	return body
+local OFFC = Color3.fromRGB(24, 24, 30)
+local ONC  = Color3.fromRGB(16, 52, 104)
+
+local function label(parent, text, size, color, font, props)
+	local l = mk("TextLabel", {BackgroundTransparency = 1, Text = text, TextSize = size, TextColor3 = color,
+		Font = font, TextXAlignment = Enum.TextXAlignment.Left}, parent)
+	for k, v in pairs(props or {}) do l[k] = v end
+	return l
 end
 
--- Baris dasar: judul + deskripsi. Mengembalikan (frame, labelDeskripsi)
--- COMPACT = true: baris satu garis tanpa deskripsi (lebih banyak baris terlihat). Ubah ke false untuk menampilkan deskripsi.
-local COMPACT = true
+local function card(name, sub)
+	local page = newPage(name)
+	local c = mk("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = CARD, BorderSizePixel = 0}, page)
+	corner(c, 12)
+	mk("UIListLayout", {Padding = UDim.new(0, 7)}, c)
+	mk("UIPadding", {PaddingTop = UDim.new(0, 12), PaddingBottom = UDim.new(0, 12),
+		PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12)}, c)
+	label(c, name, 18, TXT, FONTB, {Size = UDim2.new(1, 0, 0, 22)})
+	label(c, sub, 11, MUT, FONT, {Size = UDim2.new(1, 0, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd})
+	mk("Frame", {Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = LINE, BorderSizePixel = 0}, c)
+	return c
+end
 
-local function item(body, title, desc)
-	local showDesc = desc and not COMPACT
-	local f = mk("Frame", {Size = UDim2.new(1, 0, 0, showDesc and 54 or 38), BackgroundColor3 = ROW, BorderSizePixel = 0}, body)
+local function box(parent, h)
+	local f = mk("Frame", {Size = UDim2.new(1, 0, 0, h or 40), BackgroundColor3 = ROW, BorderSizePixel = 0}, parent)
 	corner(f, 8)
-	mk("UIStroke", {Color = LINE}, f)
-	mk("TextLabel", {
-		Size = UDim2.new(1, -124, 0, 18), Position = UDim2.fromOffset(12, showDesc and 8 or 10), BackgroundTransparency = 1,
-		Text = title, TextColor3 = TXT, Font = FONTB, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-	}, f)
-	local d
-	if showDesc then
-		d = mk("TextLabel", {
-			Size = UDim2.new(1, -124, 0, 24), Position = UDim2.fromOffset(12, 27), BackgroundTransparency = 1, Text = desc,
-			TextColor3 = MUT, Font = FONT, TextSize = 11, TextWrapped = true,
-			TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
-		}, f)
-	end
-	return f, d
+	return f
 end
 
--- Slider: ON = garis luar biru tua, OFF = garis abu gelap. Bagian dalam transparan, tombol hitam dengan ring biru tua. Bisa di-tap atau digeser.
-local function makeSwitch(parent, pos, onRequest)
-	local sw = mk("TextButton", {
-		Size = UDim2.fromOffset(48, 24), Position = pos, BackgroundTransparency = 1,
-		Text = "", AutoButtonColor = false,
-	}, parent)
-	corner(sw, 12)
-	local line = mk("UIStroke", {Color = Color3.fromRGB(62, 72, 88), Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, sw)
-	local knob = mk("Frame", {
-		Size = UDim2.fromOffset(18, 18), Position = UDim2.fromOffset(3, 3), BackgroundColor3 = BG, BackgroundTransparency = 0.25,
-		BorderSizePixel = 0,
-	}, sw)
-	corner(knob, 9)
-	mk("UIStroke", {Color = Color3.fromRGB(22, 92, 180), Thickness = 1.5}, knob)
-
-	local state, startPos, swiped = false, nil, false
-	local info = TweenInfo.new(0.15)
-	local function paint(v)
-		state = v
-		TweenService:Create(line, info, {Color = v and Color3.fromRGB(22, 92, 180) or Color3.fromRGB(62, 72, 88)}):Play()
-		TweenService:Create(knob, info, {Position = UDim2.fromOffset(v and 27 or 3, 3)}):Play()
-	end
-	sw.InputBegan:Connect(function(i)
-		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
-			startPos, swiped = i.Position, false
-		end
-	end)
-	sw.InputChanged:Connect(function(i)
-		if not startPos or swiped then return end
-		if i.UserInputType ~= Enum.UserInputType.MouseMovement and i.UserInputType ~= Enum.UserInputType.Touch then return end
-		local d = i.Position - startPos
-		if math.abs(d.X) > 10 and math.abs(d.X) > math.abs(d.Y) then
-			swiped = true
-			local want = d.X > 0
-			if want ~= state then onRequest(want) end
-		end
-	end)
-	sw.InputEnded:Connect(function(i)
-		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
-			startPos = nil
-		end
-	end)
-	sw.Activated:Connect(function()
-		if swiped then swiped = false return end
-		onRequest(not state)
-	end)
-	return paint
-end
-
-local function toggle(body, title, desc, cb)
-	local f = item(body, title, desc)
-	local api, paint = {}, nil
-	function api.Set(v, silent)
-		paint(v)
-		if not silent then cb(v) end
-	end
-	paint = makeSwitch(f, UDim2.new(1, -60, 0.5, -12), function(v)
-		api.Set(v)
-		notify(title, v and "Aktif" or "Nonaktif")
-	end)
-	return api
-end
-
-local function numInput(body, title, desc, default, cb)
-	local f = item(body, title, desc)
-	local tb = mk("TextBox", {
-		Size = UDim2.fromOffset(74, 28), Position = UDim2.new(1, -86, 0.5, -14), BackgroundColor3 = CARD,
-		Text = tostring(default), TextColor3 = ACC, Font = FONTB, TextSize = 13, ClearTextOnFocus = false,
-	}, f)
-	corner(tb, 6)
-	mk("UIStroke", {Color = LINE}, tb)
-	tb.FocusLost:Connect(function()
-		local n = tonumber(tb.Text)
-		if n then cb(n) else tb.Text = tostring(default) end
-	end)
-	return tb
-end
-
-local function actionBtn(body, title, desc, text, cb, danger)
-	local f = item(body, title, desc)
-	local b = mk("TextButton", {
-		Size = UDim2.fromOffset(86, 28), Position = UDim2.new(1, -98, 0.5, -14),
-		BackgroundColor3 = danger and Color3.fromRGB(205, 52, 62) or ACC, Text = text, TextColor3 = Color3.new(1, 1, 1),
-		Font = FONTB, TextSize = 12,
-	}, f)
+local function button(parent, text, cb)
+	local f = box(parent)
+	label(f, text[1], 13, TXT, FONTB, {Size = UDim2.new(1, -104, 1, 0), Position = UDim2.fromOffset(12, 0),
+		TextTruncate = Enum.TextTruncate.AtEnd})
+	local b = mk("TextButton", {Size = UDim2.fromOffset(80, 30), Position = UDim2.new(1, -86, 0.5, -15),
+		BackgroundColor3 = OFFC, Text = text[2], TextColor3 = TXT, Font = FONTB, TextSize = 12}, f)
 	corner(b, 7)
 	b.Activated:Connect(cb)
 	return b
+end
+
+local function toggle(parent, title, cb)
+	local on, b = false, nil
+	b = button(parent, {title, "OFF"}, function()
+		on = not on
+		b.Text, b.BackgroundColor3 = on and "ON" or "OFF", on and ONC or OFFC
+		cb(on)
+		notify(title, on and "Aktif" or "Nonaktif")
+	end)
+end
+
+-- baris "nama ........ nilai"; kalau cb diisi, baris bisa di-tap
+local function valueRow(parent, title, cb)
+	local f = box(parent, cb and 32 or 24)
+	label(f, title, 13, TXT, FONT, {Size = UDim2.new(0.55, -10, 1, 0), Position = UDim2.fromOffset(10, 0)})
+	local v = label(f, "-", 13, TXT, FONTB, {Size = UDim2.new(0.45, -10, 1, 0), Position = UDim2.new(0.55, 0, 0, 0),
+		TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd})
+	if cb then
+		local hit = mk("TextButton", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = ""}, f)
+		hit.Activated:Connect(cb)
+	end
+	return v
 end
 
 local pProfil = newPage("Profil")
@@ -632,19 +549,17 @@ local function buildProfile()
 
 	-- Kartu 4: update logs
 	local logs = {
-		"[+] Player: WalkSpeed, Infinite Jump & Power Jump",
-		"[+] Feature: Fly, Walk Fling, Noclip, Anti-Void & Anti-AFK",
-		"[+] Tools: Spectator, Teleport, Posisi & Freecam",
-		"[+] Visual: ESP target, tracer, health, box & lighting",
-		"[+] Server: Rejoin, Server Hop & join/leave alerts",
-		"[+] Invisible (dari Infinite Yield)",
+		"[+] Menu baru dengan tab samping",
+		"[+] Deteksi 8 bukti otomatis",
+		"[+] ESP hantu, player, barang, bukti, ruang",
+		"[+] Auto-Escape, Noclip, fuse dan lampu",
 	}
 	local c4 = card(14 + 24 + 10 + 1 + 12 + 22 + 6 + #logs * 22 + 14)
 	lbl(c4, "Update Logs", 14, 12, 240, 22, 15, TXT, FONTB)
 	mk("Frame", {Size = UDim2.new(1, -28, 0, 1), Position = UDim2.fromOffset(14, 46), BackgroundColor3 = LINE, BorderSizePixel = 0}, c4)
 	local dot = mk("Frame", {Size = UDim2.fromOffset(12, 12), Position = UDim2.fromOffset(16, 64), BackgroundColor3 = ACC, BorderSizePixel = 0}, c4)
 	corner(dot, 6)
-	lbl(c4, '<font color="#1e90ff">v1.0.0</font> <font color="#8c92a0"> - 18 Dec 2026</font>', 38, 59, 300, 22, 13, TXT, FONTB)
+	lbl(c4, '<font color="#1e90ff">v2.0.0</font> ', 38, 59, 300, 22, 13, TXT, FONTB)
 	mk("Frame", {
 		Size = UDim2.fromOffset(2, #logs * 22 + 4), Position = UDim2.fromOffset(21, 80), BackgroundColor3 = LINE, BorderSizePixel = 0,
 	}, c4)
@@ -682,41 +597,20 @@ local function buildProfile()
 end
 buildProfile()
 end
-local pEvi = newPage("Evidence")
-local pExo = newPage("Exorcist")
-local pTp  = newPage("Teleport")
-local pEsp = newPage("ESP")
-
+----------------------------------------------------------------
+-- Data bersama
+----------------------------------------------------------------
+local RSt = game:GetService("ReplicatedStorage")
 local state, marks, saved = {}, {}, {}
 local function ghost() return Workspace:FindFirstChild("Ghost") end
 local function rooms()
 	local m = Workspace:FindFirstChild("Map")
 	return m and m:FindFirstChild("Rooms")
 end
-local function textBox(body)
-	local l = mk("TextLabel", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = ROW, BorderSizePixel = 0, TextColor3 = TXT, Font = FONT, TextSize = 13, RichText = true,
-		TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Text = "-"}, body)
-	corner(l, 8)
-	mk("UIPadding", {PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8),
-		PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10)}, l)
-	return l
+local function remote(name)
+	local ev = RSt:FindFirstChild("Events")
+	return (ev and ev:FindFirstChild(name)) or RSt:FindFirstChild(name, true)
 end
-
--- Halaman Hantu
-local cols = mk("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
-	BackgroundTransparency = 1}, pEvi)
-local function column(x)
-	local c = mk("Frame", {Size = UDim2.new(0.5, -4, 0, 0), Position = UDim2.new(x, x > 0 and 4 or 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1}, cols)
-	mk("UIListLayout", {Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder}, c)
-	return c
-end
-local left, right = column(0), column(0.5)
-local info = textBox(section(left, "Info Hantu", true))
-local guessBox = textBox(section(left, "Tebakan", true))
-local temps = textBox(section(left, "Suhu Ruang", true))
-local evSec = section(right, "Bukti", true)
 
 local EVIDENCE = {"EMF Level 5", "Handprints", "Spirit Box", "Ghost Orb", "Freezing Temperatures",
 	"Ghost Writing", "Laser Projector", "Wither"}
@@ -724,13 +618,11 @@ local function norm(s) return (tostring(s):lower():gsub("[^%w]", "")) end
 local wanted = {}
 for _, e in ipairs(EVIDENCE) do wanted[norm(e)] = e end
 -- Game menyimpan bukti sebagai nomor; artinya dibaca dari EvidenceTypes
-local RSt = game:GetService("ReplicatedStorage")
-local idName, raw = {}, {}
+local idName = {}
 local function readTypes(t, seen, depth)
 	if seen[t] or depth > 5 then return end
 	seen[t] = true
 	for k, v in pairs(t) do
-		raw[#raw + 1] = string.rep("  ", depth) .. tostring(k) .. " = " .. tostring(v)
 		if type(v) == "table" then
 			local n = wanted[norm(v.Name or v.DisplayName or k)]
 			local id = v.Id or v.ID or v.Index or (type(k) == "number" and k)
@@ -761,130 +653,78 @@ if mapped >= 8 then
 		end)
 		if next(out) then ghosts[m.Name] = out; names[#names + 1] = m.Name end
 	end
-elseif writefile then
-	pcall(writefile, "CULEX_bukti.txt", "terbaca " .. mapped .. "\n" .. table.concat(raw, "\n"))
 end
 table.sort(names)
 
--- marked: nil = belum, true = diketuk, "auto" = otomatis, false = dibatalkan user
-local marked, evBtn, lastFound = {}, {}, nil
-local listBox
-local hint, hintBtn = {}, {}
-local why, logs, lastGuess = {}, {}, nil
-local bonus = {}
-local logFile = "CULEX_log_" .. os.time() .. ".txt"
-local function log(text)
-	logs[#logs + 1] = os.date("%H:%M:%S") .. " " .. text
-	if writefile then pcall(writefile, logFile, table.concat(logs, "\n")) end
+
+----------------------------------------------------------------
+-- Ghost Detection, Information, Evidence
+----------------------------------------------------------------
+local cDet = card("Ghost Detection", "Hantu yang cocok dengan bukti")
+local detBox = label(box(cDet, 0), "-", 13, TXT, FONTB, {Size = UDim2.new(1, 0, 0, 0),
+	AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true, RichText = true})
+detBox.Parent.AutomaticSize = Enum.AutomaticSize.Y
+mk("UIPadding", {PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10),
+	PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10)}, detBox)
+
+local cInfo = card("Ghost Information", "Informasi penyelidikan sekarang")
+local info = {}
+for _, k in ipairs({"Ruang favorit", "Suhu ruang favorit", "Ruang sekarang", "Kelamin", "Umur",
+	"Kecepatan", "Hunting", "Kaca pecah", "Lemparan"}) do
+	info[k] = valueRow(cInfo, k)
 end
-local TRAITS = {{"Wraith", "Energi cepat habis, gak mau injak garam"},{"Spirit", "Bisa ganti warna api lilin"},{"Ghoul", "Ngamuk kalau dengar orang ngomong"},{"Phantom", "Kedip pelan saat hunt, cepat saat tak terlihat"},{"Shadow", "Suhu hampir gak berubah, takut senter/lentera"},{"Demon", "Sering hunt, salib lebih ampuh"},{"Specter", "Lebih cepat dekat ruang favorit, matikan alat"},{"Entity", "Bisa teleport, teleport barang lalu lempar"},{"Doppelganger", "Sering keliaran, bisa tiru hantu lain"},{"Banshee", "Sering pecahin kaca, teriakan khas saat hunt"},{"Wretch", "Gak hunt dekat api, makin cepat kalau energi rendah"},{"Nightmare", "Halusinasi, sering hunt di gelap"},{"Leviathan", "Alat kedip dan lampu mati di luar hunt"},{"Oni", "Lari kencang saat hunt, sering nampak"},{"Umbra", "Gak ada suara langkah, lambat di ruang terang"},{"Wisp", "Bisa lewat api, hunt cuma di ruang favorit"},{"Revenant", "Jeda hunt pendek, istirahat setelah bunuh"},{"Siren", "Bikin pemain lambat, senandung di spirit box"},{"Dybbuk", "Lempar mayat, jatuhin barang dari tangan"},{"Dullahan", "Tanpa kepala di foto, makin cepat saat lihat target"},{"Vesper", "Berburu pakai suara, nembus dinding"},{"Keres", "Melambat tiap bunuh, incar energi terendah"},{"Vex", "Tak terlihat di LIDAR, nembus dinding"},{"Ravager", "Lempar banyak barang sekaligus"},{"Aswang", "Makin cepat tiap bunuh, lambat di garam"},{"Eidolon", "Nampak di foto walau tak terlihat, difoto jadi hunt"},{"Draugr", "Garam cuma melambatkan, incar energi tertinggi"}}
+
+local SHOW = {{"EMF Level 5", "EMF 5"}, {"Ghost Writing", "Ghost Writing"}, {"Ghost Orb", "Ghost Orb"},
+	{"Handprints", "Handprints"}, {"Wither", "Withered Flowers"}, {"Laser Projector", "Laser"},
+	{"Freezing Temperatures", "Freezing"}, {"Spirit Box", "Spirit Box"}}
+-- marked: nil = belum, true = diketuk, "auto" = otomatis, false = dibatalkan user
+local marked, evVal = {}, {}
+
 local function refresh()
-	for e, b in pairs(evBtn) do
-		b.Text = (marked[e] and "✅ " or "") .. e .. (marked[e] == "auto" and " (auto)" or "")
-		b.BackgroundColor3 = marked[e] and Color3.fromRGB(40, 170, 80) or ACTIVE
+	local found = {}
+	for _, e in ipairs(SHOW) do
+		local m, v = marked[e[1]], evVal[e[1]]
+		v.Text = m and (m == "auto" and "FOUND (auto)" or "FOUND") or "Not found"
+		v.TextColor3 = m and Color3.fromRGB(90, 210, 140) or TXT
+		if m then found[#found + 1] = e[2] end
 	end
-	local lines, fit = {}, {}
-	for _, v in ipairs(TRAITS) do
-		local b = hintBtn[v[1]]
-		if b then
-			b.Text = (hint[v[1]] and "⭐ " or "") .. v[1] .. (hint[v[1]] == "auto" and " (auto)" or "") .. "\n" .. v[2]
-			b.BackgroundColor3 = hint[v[1]] and Color3.fromRGB(170, 130, 30) or ACTIVE
-		end
-	end
+	local fit = {}
 	for _, n in ipairs(names) do
 		local ok = true
-		for e, v in pairs(marked) do
-			if v and not ghosts[n][e] then ok = false end
-		end
-		if ok then
-			fit[#fit + 1] = n
-			lines[#lines + 1] = "<b>" .. (hint[n] and "⭐ " or "") .. n .. "</b>"
-		else
-			lines[#lines + 1] = '<font color="#6b6f7a"><s>' .. n .. "</s></font>"
-		end
-	end
-	listBox.Text = #names > 0 and (("Sisa %d jenis\n"):format(#fit) .. table.concat(lines, "\n"))
-		or "Nomor bukti belum kebaca. Kirim file CULEX_bukti.txt."
-	local scores = {}
-	for _, v in ipairs(TRAITS) do
-		local n = v[1]
-		local ev = ghosts[n]
-		local score, ok = hint[n] == true and 3 or hint[n] == "auto" and 2 or 0, true
 		for e, m in pairs(marked) do
-			if m then
-				if ev and ev[e] then score += 1 elseif ev then ok = false end
-			end
+			if m and not ghosts[n][e] then ok = false end
 		end
-		local count = (hint[n] and 1 or 0) + (bonus[n] or 0)
-		for e, m in pairs(marked) do if m and ev and ev[e] then count += 1 end end
-		score += bonus[n] or 0
-		if ok and score > 0 then scores[#scores + 1] = {n, score, count} end
+		if ok then fit[#fit + 1] = n end
 	end
-	table.sort(scores, function(x, y)
-		if x[2] ~= y[2] then return x[2] > y[2] end
-		return x[1] < y[1]
-	end)
-	local text = {}
-	for i = 1, math.min(3, #scores) do
-		local n = scores[i][1]
-		text[i] = ("%d. <b>%s</b> (nilai %d)\n%s"):format(i, n, scores[i][2], why[n] or "cocok dengan bukti")
-	end
-	guessBox.Text = #text > 0 and table.concat(text, "\n") or "Belum ada petunjuk"
-	local top, second = scores[1], scores[2]
-	local found = nil
-	if #fit == 1 then found = fit[1]
-	elseif top and top[3] >= 2 and top[2] - (second and second[2] or 0) >= 2 then found = top[1] end
-	if found and found ~= lastGuess then notify("Tebakan", found); log("tebakan: " .. found) end
-	lastGuess = found
+	local body
+	if #names == 0 then body = "Data jenis hantu belum terbaca dari game"
+	elseif #found == 0 then body = "Belum ada bukti"
+	elseif #fit == 0 then body = "Tidak ada yang cocok. Cek lagi buktinya."
+	else body = #fit .. " kemungkinan:\n" .. table.concat(fit, "\n") end
+	detBox.Text = "Bukti: " .. (#found > 0 and table.concat(found, ", ") or "-") .. "\n\n" .. body
 end
-local function smallBtn(text, fn)
-	local x = mk("TextButton", {Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = ACTIVE, BorderSizePixel = 0,
-		Text = text, TextColor3 = TXT, Font = FONT, TextSize = 11, TextWrapped = true}, evSec)
-	corner(x, 7)
-	x.Activated:Connect(fn)
-	return x
-end
-for _, e in ipairs(EVIDENCE) do
-	evBtn[e] = smallBtn(e, function()
-		marked[e] = not marked[e]
+
+local cEvi = card("Evidence", "Tap baris untuk centang / batal manual")
+for _, e in ipairs(SHOW) do
+	evVal[e[1]] = valueRow(cEvi, e[2], function()
+		marked[e[1]] = not marked[e[1]]
 		refresh()
 	end)
 end
-smallBtn("Reset Bukti", function() table.clear(marked); table.clear(hint); table.clear(why); table.clear(bonus); lastGuess = nil; refresh() end)
-listBox = textBox(section(right, "Daftar Hantu", true))
-local traitSec = section(right, "Ciri Alami")
-for _, v in ipairs(TRAITS) do
-	local x = mk("TextButton", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = ACTIVE, BorderSizePixel = 0, TextColor3 = TXT, Font = FONT, TextSize = 11,
-		TextWrapped = true, Text = v[1]}, traitSec)
-	corner(x, 7)
-	mk("UIPadding", {PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5)}, x)
-	hintBtn[v[1]] = x
-	x.Activated:Connect(function()
-		hint[v[1]] = not hint[v[1]]
-		why[v[1]] = hint[v[1]] and v[2] or nil
-		log((hint[v[1]] and "centang " or "batal ") .. v[1])
-		refresh()
-	end)
-end
+button(cEvi, {"Hapus semua centang", "RESET"}, function() table.clear(marked); refresh() end)
 refresh()
-local obs = section(right, "Pengamatan Cepat", true)
-for _, o in ipairs({{"Cross terbang muter", "Demon"}, {"Api berwarna biru", "Spirit"}}) do
-	actionBtn(obs, o[1], o[2], "Lihat", function()
-		hint[o[2]], why[o[2]] = true, o[1]
-		log("lihat: " .. o[1])
-		refresh()
-	end)
-end
+
 local function auto(e)
 	if marked[e] == nil then
 		marked[e] = "auto"
-		notify("Bukti", e .. " ✅")
+		notify("Bukti", e)
 		refresh()
 	end
 end
 
--- Halaman Teleport
+----------------------------------------------------------------
+-- Teleport (fungsi) dan Player
+----------------------------------------------------------------
 local function tp(pos)
 	local c = LP.Character
 	if c and pos then c:PivotTo(CFrame.new(pos + Vector3.new(0, 3, 0)))
@@ -899,63 +739,28 @@ local function roomCenter(name)
 	end
 	if n > 0 then return sum / n end
 end
-local function itemName(o) return o:GetAttribute("ItemName") or o.Name end
-local function itemList()
-	local t = {}
-	for _, fname in ipairs({"Items", "CursedPossessionHolder"}) do
-		local f = Workspace:FindFirstChild(fname)
-		if f then for _, o in ipairs(f:GetChildren()) do t[#t + 1] = o end end
-	end
-	local inter = Workspace:FindFirstChild("Interactables")
-	local key = inter and inter:FindFirstChild("KeyModel")
-	if key then t[#t + 1] = key end
-	return t
+local function baseCamp()
+	local r = rooms() and rooms():FindFirstChild("Base Camp")
+	local peg = r and r:FindFirstChild("Pegboard")
+	local u = peg and peg:FindFirstChild("Union")
+	return u and u.Position or roomCenter("Base Camp")
 end
-local tps = section(pTp, "Teleport", true)
-actionBtn(tps, "Ruang Favorit Hantu", "Pindah ke ruang hantu", "Pergi", function()
-	local g = ghost()
-	tp(g and roomCenter(g:GetAttribute("FavoriteRoom")))
-end)
-actionBtn(tps, "Base Camp", "Kabur saat hantu berburu", "Pergi", function() tp(roomCenter("Base Camp")) end)
-local nextItem = 0
-actionBtn(tps, "Barang", "Pindah ke barang, ganti-ganti", "Lanjut", function()
-	local t = itemList()
-	if #t == 0 then return tp(nil) end
-	nextItem = nextItem % #t + 1
-	tp(t[nextItem]:GetPivot().Position)
-	notify("Teleport", itemName(t[nextItem]))
-end)
 
--- Halaman Visual
-local function restoreGhost()
-	for p, t in pairs(saved) do pcall(function() p.Transparency = t end) end
-	table.clear(saved)
+local cPl = card("Player", "Fitur pemain")
+toggle(cPl, "Infinite Stamina", function(v) state.stamina = v end)
+local clipped = {}
+local function restoreClip()
+	for p in pairs(clipped) do if p.Parent then p.CanCollide = true end end
+	table.clear(clipped)
 end
-local oldLight
-local function bright(on)
-	if on then
-		oldLight = {Lighting.Ambient, Lighting.Brightness, Lighting.GlobalShadows, Lighting.FogEnd}
-	elseif oldLight then
-		Lighting.Ambient, Lighting.Brightness, Lighting.GlobalShadows, Lighting.FogEnd = table.unpack(oldLight)
-		oldLight = nil
+toggle(cPl, "Noclip", function(v) state.noclip = v; if not v then restoreClip() end end)
+track(RS.Stepped:Connect(function()
+	local c = state.noclip and LP.Character
+	if not c then return end
+	for _, p in ipairs(c:GetDescendants()) do
+		if p:IsA("BasePart") and p.CanCollide then clipped[p] = true; p.CanCollide = false end
 	end
-end
-local exo = section(pExo, "Exorcist", true)
-toggle(exo, "Infinite Stamina", "Stamina tidak habis", function(v) state.stamina = v end)
-toggle(exo, "Fullbright", "Hilangkan gelap", function(v) state.bright = v; bright(v) end)
-toggle(exo, "Auto Fuse", "Nyalakan sekring", function(v) state.fuse = v end)
-toggle(exo, "Auto Shoot Ghost", "Pegang senapan garam", function(v) state.shoot = v end)
-toggle(exo, "Auto Picture Ghost", "Pegang kamera foto", function(v) state.photo = v end)
-local esp = section(pEsp, "ESP", true)
-toggle(esp, "ESP Target", "Status HUNT / IDLE", function(v) state.esp = v end)
-toggle(esp, "Target Terlihat", "Hanya di layar kamu", function(v)
-	state.show = v
-	if not v then restoreGhost() end
-end)
-toggle(esp, "ESP Barang", "Alat bukti, kunci, benda terkutuk", function(v) state.item = v end)
-
-local RStore = game:GetService("ReplicatedStorage")
-local function remote(name) return RStore:FindFirstChild(name, true) end
+end))
 local maxStamina = 50
 track(RS.Heartbeat:Connect(function()
 	local c = LP:GetAttribute("Stamina")
@@ -964,40 +769,35 @@ track(RS.Heartbeat:Connect(function()
 		if state.stamina and c < maxStamina then LP:SetAttribute("Stamina", maxStamina) end
 	end
 end))
-local last = {}
-local function every(key, sec)
-	if os.clock() - (last[key] or 0) < sec then return false end
-	last[key] = os.clock()
-	return true
+
+----------------------------------------------------------------
+-- Visuals
+----------------------------------------------------------------
+local function restoreGhost()
+	for p, t in pairs(saved) do pcall(function() p.Transparency = t end) end
+	table.clear(saved)
 end
-local function aim(g)
-	local cam = Workspace.CurrentCamera
-	cam.CFrame = CFrame.lookAt(cam.CFrame.Position, g:GetPivot().Position)
-end
-local function autos(g)
-	if state.fuse and every("fuse", 5) then
-		local box = Workspace:FindFirstChild("FuseBox", true)
-		local r = remote("ToggleFuseBox")
-		if box and r and box:GetAttribute("Enabled") == false then r:FireServer() end
-	end
-	local me = LP.Character
-	if not g or not me then return end
-	local dist = (me:GetPivot().Position - g:GetPivot().Position).Magnitude
-	if state.shoot and dist < 25 and g:GetAttribute("Hunting") == true and every("shoot", 2) then
-		local r = remote("FireSaltShotgun")
-		if r then aim(g); r:FireServer() end
-	end
-	if state.photo and dist < 30 and g:GetAttribute("PhotoRewardAvailable") == true and every("photo", 4) then
-		local r = remote("TakePhotoWithCamera")
-		if r then
-			aim(g)
-			task.spawn(function() pcall(function() r:InvokeServer() end) end)
-		end
+local oldLight
+local function bright(on)
+	if on and not oldLight then
+		oldLight = {Lighting.Ambient, Lighting.Brightness, Lighting.GlobalShadows, Lighting.FogEnd}
+	elseif not on and oldLight then
+		Lighting.Ambient, Lighting.Brightness, Lighting.GlobalShadows, Lighting.FogEnd = table.unpack(oldLight)
+		oldLight = nil
 	end
 end
 
+local cVis = card("Visuals", "Pengaturan penglihatan")
+toggle(cVis, "Ghost ESP", function(v) state.esp = v; if not v then restoreGhost() end end)
+toggle(cVis, "ESP Player", function(v) state.players = v end)
+toggle(cVis, "ESP Barang", function(v) state.item = v end)
+toggle(cVis, "ESP Bukti (jejak, orb)", function(v) state.evEsp = v end)
+toggle(cVis, "Favourite Room ESP", function(v) state.fav = v end)
+toggle(cVis, "Fullbright", function(v) state.bright = v; bright(v) end)
+
 track(RS.RenderStepped:Connect(function()
-	local v = state.show and ghost() and ghost():FindFirstChild("VisibleParts")
+	local g = state.esp and ghost()
+	local v = g and g:FindFirstChild("VisibleParts")
 	if not v then return end
 	for _, p in ipairs(v:GetDescendants()) do
 		if p:IsA("BasePart") then
@@ -1011,30 +811,168 @@ local espHolder = mk("Folder", {}, gui)
 local function mark(obj, text, color)
 	local m = marks[obj]
 	if not m then
-		local h = mk("Highlight", {Adornee = obj, FillColor = color, OutlineColor = color, FillTransparency = 0.6,
-			DepthMode = Enum.HighlightDepthMode.AlwaysOnTop}, espHolder)
 		local part = obj:IsA("BasePart") and obj or obj:FindFirstChild("HumanoidRootPart")
 			or obj:FindFirstChildWhichIsA("BasePart", true)
+		if not part then return end
+		local h = mk("Highlight", {Adornee = obj, FillTransparency = 0.6,
+			DepthMode = Enum.HighlightDepthMode.AlwaysOnTop}, espHolder)
 		local bb = mk("BillboardGui", {Adornee = part, AlwaysOnTop = true, Size = UDim2.fromOffset(220, 34)}, espHolder)
-		local l = mk("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, TextColor3 = color,
+		local l = mk("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
 			Font = FONTB, TextSize = 12, TextStrokeTransparency = 0}, bb)
 		m = {h = h, bb = bb, l = l}
 		marks[obj] = m
 	end
+	m.h.FillColor, m.h.OutlineColor, m.l.TextColor3 = color, color, color
 	m.l.Text, m.used = text, true
 end
 
-local alive, lastGhost, hunting = true, nil, false
-local lastPos, lastT
-local itemPos, born, fast = {}, os.clock(), 0
-local function clue(n, reason)
-	if hint[n] == nil then
-		hint[n], why[n] = "auto", reason
-		log("auto " .. n .. ": " .. reason)
-		notify("Kemungkinan " .. n, reason)
-		refresh()
+local favPart = mk("Part", {Name = "CulexFav", Anchored = true, CanCollide = false, CanQuery = false,
+	CanTouch = false, Transparency = 1, Size = Vector3.new(1, 1, 1)})
+local favGui = mk("BillboardGui", {Adornee = favPart, AlwaysOnTop = true, Enabled = false,
+	Size = UDim2.fromOffset(200, 24)}, espHolder)
+local favText = label(favGui, "", 13, ACC, FONTB, {Size = UDim2.fromScale(1, 1),
+	TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0})
+
+----------------------------------------------------------------
+-- Teleport dan Misc
+----------------------------------------------------------------
+local function itemName(o) return o:GetAttribute("ItemName") or o.Name end
+local function itemList()
+	local t = {}
+	for _, fname in ipairs({"Items", "CursedPossessionHolder"}) do
+		local f = Workspace:FindFirstChild(fname)
+		if f then for _, o in ipairs(f:GetChildren()) do t[#t + 1] = o end end
+	end
+	local inter = Workspace:FindFirstChild("Interactables")
+	local key = inter and inter:FindFirstChild("KeyModel")
+	if key then t[#t + 1] = key end
+	return t
+end
+
+local cTp = card("Teleport", "Pindah tempat")
+button(cTp, {"Ruang favorit hantu", "PERGI"}, function()
+	local g = ghost()
+	tp(g and roomCenter(g:GetAttribute("FavoriteRoom")))
+end)
+button(cTp, {"Base Camp", "PERGI"}, function() tp(baseCamp()) end)
+local nextItem = 0
+button(cTp, {"Barang (ganti-ganti)", "LANJUT"}, function()
+	local t = itemList()
+	if #t == 0 then return tp(nil) end
+	nextItem = nextItem % #t + 1
+	tp(t[nextItem]:GetPivot().Position)
+	notify("Teleport", itemName(t[nextItem]))
+end)
+
+local cMisc = card("Misc", "Fitur tambahan")
+toggle(cMisc, "Auto-Escape Hunt", function(v) state.escape = v end)
+button(cMisc, {"Nyalakan Fuse", "NYALAKAN"}, function()
+	local fuse = Workspace:FindFirstChild("FuseBox", true)
+	local r = remote("ToggleFuseBox")
+	if not r then notify("Fuse", "Tidak ketemu")
+	elseif fuse and fuse:GetAttribute("Enabled") == true then notify("Fuse", "Sudah nyala")
+	else r:FireServer() end
+end)
+button(cMisc, {"Semua Lampu", "UBAH"}, function()
+	local r, list = remote("UseLightSwitch"), rooms()
+	if not r or not list then return notify("Lampu", "Tidak ketemu") end
+	local want = false
+	for _, room in ipairs(list:GetChildren()) do
+		if room:GetAttribute("LightsOn") == false then want = true end
+	end
+	for _, room in ipairs(list:GetChildren()) do
+		local on = room:GetAttribute("LightsOn")
+		if on ~= nil and on ~= want then r:FireServer(room) end
+	end
+end)
+
+local lastEscape = 0
+local function escape()
+	if not state.escape or os.clock() - lastEscape < 5 then return end
+	lastEscape = os.clock()
+	tp(baseCamp())
+end
+
+----------------------------------------------------------------
+-- Deteksi bukti
+----------------------------------------------------------------
+local emf, petals, orbs, prints = {}, {}, {}, {}
+local function watch(o)
+	if o.Name == "Indicators" then emf[o] = true
+	elseif o.Name == "Petals" and o:IsA("BasePart") then petals[o] = true
+	elseif o.Name == "GhostOrb" and o:IsA("BasePart") then orbs[o] = true
+	elseif (o.Name == "Handprint1" or o.Name == "Handprint2") and o:IsA("BasePart") then prints[o] = true
+	elseif o.Name == "Hunt" and o:IsA("Sound") then escape() end
+end
+for _, o in ipairs(Workspace:GetDescendants()) do
+	if not o:IsA("Sound") then watch(o) end
+end
+track(Workspace.DescendantAdded:Connect(watch))
+
+local function alivePart(set)
+	for o in pairs(set) do
+		if o:IsDescendantOf(Workspace) then return o end
+		set[o] = nil
 	end
 end
+
+local glass, throws, heard = 0, 0, {}
+local function caption(text)
+	local l = text:gsub("<[^>]->", ""):lower()
+	local isSound = l:find(", very close") or l:find(", close") or l:find(", nearby") or l:find(", far")
+	if not isSound then return false end
+	local what = l:match("^([^,]+)")
+	if os.clock() - (heard[what] or -10) >= 4 then
+		heard[what] = os.clock()
+		if what:find("glass") then glass += 1 end
+	end
+	return true
+end
+local function hook(o)
+	if not o:IsA("TextLabel") or o:IsDescendantOf(gui) then return end
+	local spirit = o.Parent and o.Parent.Name == "Holder" and o.Parent.Parent and o.Parent.Parent.Name == "Subtitles"
+	track(o:GetPropertyChangedSignal("Text"):Connect(function()
+		if not caption(o.Text) and spirit and #(o.Text:gsub("%s+", "")) >= 3 then auto("Spirit Box") end
+	end))
+end
+local pg = LP:WaitForChild("PlayerGui")
+for _, o in ipairs(pg:GetDescendants()) do hook(o) end
+track(pg.DescendantAdded:Connect(hook))
+
+local function checkEvidence(g)
+	for f in pairs(emf) do
+		if not f:IsDescendantOf(Workspace) then emf[f] = nil
+		else
+			local p = f:FindFirstChild("5")
+			if p and p:IsA("BasePart") and p.Material == Enum.Material.Neon then auto("EMF Level 5") end
+		end
+	end
+	for p in pairs(petals) do
+		if p:IsDescendantOf(Workspace) and p.Color == Color3.new(0, 0, 0) then auto("Wither") end
+	end
+	if alivePart(orbs) then auto("Ghost Orb") end
+	local hp = Workspace:FindFirstChild("Handprints")
+	if (hp and #hp:GetChildren() > 0) or alivePart(prints) then auto("Handprints") end
+	local items = Workspace:FindFirstChild("Items")
+	for _, model in ipairs(items and items:GetChildren() or {}) do
+		if model:GetAttribute("ItemName") == "Spirit Book" then
+			for _, d in ipairs(model:GetDescendants()) do
+				if d:IsA("Decal") and d.Texture ~= "" then auto("Ghost Writing") end
+			end
+		end
+	end
+	local laser = g:GetAttribute("LaserVisible")
+	if laser == nil then laser = g:GetAttribute("InLaser") end
+	if laser == true then auto("Laser Projector") end
+end
+
+----------------------------------------------------------------
+-- Putaran utama
+----------------------------------------------------------------
+local alive, lastGhost, hunting = true, nil, false
+local lastPos, lastT, born = nil, 0, os.clock()
+local itemPos = {}
+
 local function nearPlayer(p)
 	for _, pl in ipairs(Players:GetPlayers()) do
 		local c = pl.Character
@@ -1042,112 +980,98 @@ local function nearPlayer(p)
 	end
 	return false
 end
-local wasHunt, huntEnd = false, nil
-local function watchHunt(g)
-	local now = g:GetAttribute("Hunting") == true
-	if now ~= wasHunt then
-		local room, fav = tostring(g:GetAttribute("CurrentRoom")), tostring(g:GetAttribute("FavoriteRoom"))
-		if now then
-			local gap = huntEnd and os.clock() - huntEnd
-			log(("hunt mulai di %s (favorit %s), jeda %s"):format(room, fav, gap and math.floor(gap) or "-"))
-					else
-			huntEnd = os.clock()
-			log("hunt selesai")
-		end
-		wasHunt = now
-	end
-end
--- Tulisan suara dari game, contoh: "Glass clatters, close"
-local heard = {}
-local function caption(text)
-	local l = text:gsub("<[^>]->", ""):lower()
-	if not (l:find(", very close") or l:find(", close") or l:find(", nearby") or l:find(", far")) then return end
-	local what = l:match("^([^,]+)")
-	if os.clock() - (heard[what] or -10) < 4 then return end
-	heard[what] = os.clock()
-	log("suara: " .. l)
-end
-local function hook(o)
-	if not o:IsA("TextLabel") or o:IsDescendantOf(gui) then return end
-	track(o:GetPropertyChangedSignal("Text"):Connect(function() caption(o.Text) end))
-	caption(o.Text)
-end
-local pg = LP:WaitForChild("PlayerGui")
-for _, o in ipairs(pg:GetDescendants()) do hook(o) end
-track(pg.DescendantAdded:Connect(hook))
-local function watchItems()
-	local f, moved = Workspace:FindFirstChild("Items"), 0
+local function countThrows()
+	local f = Workspace:FindFirstChild("Items")
 	for _, o in ipairs(f and f:GetChildren() or {}) do
 		local p = o:GetPivot().Position
 		local old = itemPos[o]
-		itemPos[o] = p
-		if old and (p - old).Magnitude > 2 and not nearPlayer(p) then moved += 1 end
+		if not old then
+			itemPos[o] = {p = p, moving = false}
+		else
+			local moving = (p - old.p).Magnitude > 2 and not nearPlayer(p)
+			if moving and not old.moving and os.clock() - born > 15 then throws += 1 end
+			old.p, old.moving = p, moving
+		end
 	end
-	if moved >= 3 and os.clock() - born > 15 then clue("Ravager", "Banyak barang gerak bareng") end
 end
-local function tick()
+
+local function step()
 	local g = ghost()
 	if g ~= lastGhost then -- misi baru
 		lastGhost = g
-		table.clear(marked); table.clear(saved); table.clear(hint); table.clear(itemPos)
-		born, fast, lastPos = os.clock(), 0, nil
-		table.clear(why); table.clear(bonus); lastGuess, huntEnd, wasHunt = nil, nil, false
-		log("misi baru")
+		table.clear(marked); table.clear(saved); table.clear(itemPos); table.clear(heard)
+		glass, throws, born, lastPos = 0, 0, os.clock(), nil
 		refresh()
 	end
 	for _, m in pairs(marks) do m.used = false end
+	local me = LP.Character
+	local function dist(o) return me and math.floor((me:GetPivot().Position - o:GetPivot().Position).Magnitude) or 0 end
+	favGui.Enabled = false
 	if g then
-		local a = function(n) return tostring(g:GetAttribute(n)) end
-		info.Text = ("Kelamin: %s | Umur: %s\nBentuk: %s\nRuang favorit: %s\nSekarang di: %s"):format(
-			a("Gender"), a("Age"), a("VisualModel"), a("FavoriteRoom"), a("CurrentRoom"))
 		local now = g:GetAttribute("Hunting") == true
-		if now and not hunting then notify("AWAS", "Hantu sedang berburu!") end
+		if now and not hunting then notify("AWAS", "Hantu sedang berburu!"); escape() end
 		hunting = now
 		local pos, t = g:GetPivot().Position, os.clock()
 		local speed = 0
 		if lastPos and t > lastT then
 			local moved = ((pos - lastPos) * Vector3.new(1, 0, 1)).Magnitude
-			if moved < 40 then speed = moved / (t - lastT)
-			elseif not now and os.clock() - born > 15 then clue("Entity", "Hantu pindah mendadak") end
+			if moved < 40 then speed = moved / (t - lastT) end
 		end
 		lastPos, lastT = pos, t
-		fast = (now and speed > 18) and fast + 1 or 0
-		if fast == 4 then log(("lari kencang saat hunt: %.1f"):format(speed)) end
+		local hum = g:FindFirstChildOfClass("Humanoid")
+		local fav = g:GetAttribute("FavoriteRoom")
+		local room = fav and rooms() and rooms():FindFirstChild(fav)
+		local temp = room and room:GetAttribute("Temperature")
+		info["Ruang favorit"].Text = tostring(fav or "-")
+		info["Suhu ruang favorit"].Text = temp and ("%.1f°C"):format(temp) or "-"
+		info["Ruang sekarang"].Text = tostring(g:GetAttribute("CurrentRoom") or "-")
+		info["Kelamin"].Text = tostring(g:GetAttribute("Gender") or "-")
+		info["Umur"].Text = tostring(g:GetAttribute("Age") or "-")
+		info["Kecepatan"].Text = ("%.2f"):format(hum and hum.WalkSpeed or speed)
+		info["Hunting"].Text = now and "Yes" or "No"
+		countThrows()
+		info["Kaca pecah"].Text = tostring(glass)
+		info["Lemparan"].Text = "~" .. throws
+		checkEvidence(g)
 		if state.esp then
-			local me = LP.Character
-			local dist = me and (me:GetPivot().Position - g:GetPivot().Position).Magnitude or 0
-			mark(g, ("TARGET • %s\n%s • %d studs • %.1f"):format(now and "HUNT" or "IDLE", a("CurrentRoom"),
-				math.floor(dist), speed), now and Color3.fromRGB(255, 70, 70) or Color3.fromRGB(80, 230, 120))
-			local m = marks[g]
-			m.l.TextColor3 = now and Color3.fromRGB(255, 70, 70) or Color3.fromRGB(80, 230, 120)
-			m.h.FillColor, m.h.OutlineColor = m.l.TextColor3, m.l.TextColor3
+			mark(g, ("GHOST • %s\n%d studs"):format(now and "HUNT" or "IDLE", dist(g)),
+				now and Color3.fromRGB(255, 70, 70) or Color3.fromRGB(80, 230, 120))
 		end
-		if g:GetAttribute("LaserVisible") == true then auto("Laser Projector") end
+		local center = state.fav and roomCenter(fav)
+		if center then
+			favPart.Position, favPart.Parent = center, Workspace.CurrentCamera
+			favText.Text, favGui.Enabled = "Ruang favorit: " .. fav, true
+		end
 	else
-		info.Text = "Hantu belum ada (masuk misi dulu)"
+		for _, v in pairs(info) do v.Text = "-" end
 	end
-	autos(g)
-	if g then watchItems(); watchHunt(g) end
+	for _, r in ipairs(rooms() and rooms():GetChildren() or {}) do
+		local c = r:GetAttribute("Temperature")
+		if c and c < 0 and r.Name ~= "Base Camp" then auto("Freezing Temperatures") end
+	end
+	if state.players then
+		for _, pl in ipairs(Players:GetPlayers()) do
+			local c = pl ~= LP and pl.Character
+			if c then mark(c, ("%s\n%d studs"):format(pl.DisplayName, dist(c)), ACC) end
+		end
+	end
 	if state.item then
 		for _, o in ipairs(itemList()) do mark(o, itemName(o), Color3.fromRGB(255, 200, 60)) end
+	end
+	if state.evEsp then
+		for set, name in pairs({[orbs] = "Orb", [prints] = "Jejak"}) do
+			for o in pairs(set) do
+				if o:IsDescendantOf(Workspace) then mark(o, name, Color3.fromRGB(190, 120, 255)) end
+			end
+		end
+		local hp = Workspace:FindFirstChild("Handprints")
+		for _, o in ipairs(hp and hp:GetChildren() or {}) do
+			if o:IsA("BasePart") or o:IsA("Model") then mark(o, "Jejak", Color3.fromRGB(190, 120, 255)) end
+		end
 	end
 	for o, m in pairs(marks) do
 		if not m.used then m.h:Destroy(); m.bb:Destroy(); marks[o] = nil end
 	end
-	local t = {}
-	for _, r in ipairs(rooms() and rooms():GetChildren() or {}) do
-		local c = r:GetAttribute("Temperature")
-		if c then
-			t[#t + 1] = {c, r.Name}
-			if c < 0 and r.Name ~= "Base Camp" then auto("Freezing Temperatures") end
-		end
-	end
-	table.sort(t, function(x, y) return x[1] < y[1] end)
-	local lines = {}
-	for i, v in ipairs(t) do lines[i] = ("%s: %.1f°C"):format(v[2], v[1]) end
-	temps.Text = #lines > 0 and table.concat(lines, "\n") or "-"
-	local hp = Workspace:FindFirstChild("Handprints")
-	if hp and #hp:GetChildren() > 0 then auto("Handprints") end
 	if state.bright then
 		Lighting.Ambient, Lighting.Brightness = Color3.new(1, 1, 1), 2
 		Lighting.GlobalShadows, Lighting.FogEnd = false, 100000
@@ -1155,16 +1079,18 @@ local function tick()
 end
 task.spawn(function()
 	while alive do
-		local ok, err = pcall(tick)
+		local ok, err = pcall(step)
 		if not ok then warn("[CULEX] " .. tostring(err)) end
 		task.wait(0.5)
 	end
 end)
 
 local function cleanup()
-	alive, state.show = false, false
+	alive, state.esp, state.noclip, state.escape = false, false, false, false
 	restoreGhost()
+	restoreClip()
 	bright(false)
+	favPart:Destroy()
 	for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
 	conns = {}
 	if gui then gui:Destroy() end
@@ -1212,28 +1138,12 @@ end)
 
 showTab("Profil")
 
--- Tata letak CulexHUB: tab di atas, jendela ringkas
+-- Tata letak: tab di samping (seperti foto)
 do
-	local vp = Workspace.CurrentCamera.ViewportSize
-	Main.Size = UDim2.fromOffset(math.min(470, vp.X - 40), math.min(290, vp.Y - 60))
-	Side.Size, Side.Position = UDim2.new(1, -16, 0, 34), UDim2.fromOffset(8, 4)
-	for _, c in ipairs(Side:GetChildren()) do
-		if c:IsA("GuiObject") and c ~= SideScroll then c.Visible = false end
-	end
-	SideScroll.Size, SideScroll.Position = UDim2.fromScale(1, 1), UDim2.new()
-	SideScroll.ScrollingDirection = Enum.ScrollingDirection.X
-	SideScroll.AutomaticCanvasSize = Enum.AutomaticSize.X
-	SideScroll.CanvasSize, SideScroll.ScrollBarThickness = UDim2.new(), 0
-	local list = SideScroll:FindFirstChildOfClass("UIListLayout")
-	if list then list.FillDirection, list.Padding = Enum.FillDirection.Horizontal, UDim.new(0, 6) end
-	local pad = SideScroll:FindFirstChildOfClass("UIPadding")
-	if pad then pad:Destroy() end
-	for _, t in pairs(tabBtns) do
-		t.btn.Size = UDim2.new(0, 86, 1, 0)
-		t.btn.TextXAlignment = Enum.TextXAlignment.Center
-		local p = t.btn:FindFirstChildOfClass("UIPadding")
-		if p then p:Destroy() end
-		t.bar.Size, t.bar.Position = UDim2.new(0.6, 0, 0, 3), UDim2.new(0.2, 0, 1, -3)
-	end
-	Content.Position, Content.Size = UDim2.fromOffset(8, 44), UDim2.new(1, -16, 1, -50)
+	local v = Workspace.CurrentCamera.ViewportSize
+	Main.Size = UDim2.fromOffset(math.min(540, v.X - 40), math.min(320, v.Y - 50))
+	Main.Position = UDim2.new(0.5, -Main.Size.X.Offset / 2, 0.5, -Main.Size.Y.Offset / 2)
+	searchBox.Visible, Prof.Visible = false, false
+	SideScroll.Size, SideScroll.Position = UDim2.new(1, -2, 1, -8), UDim2.fromOffset(0, 4)
+	for _, t in pairs(tabBtns) do t.btn.Size = UDim2.new(1, 0, 0, 36); t.btn.TextSize = 12 end
 end
