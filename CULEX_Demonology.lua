@@ -40,7 +40,106 @@ local FONT   = Enum.Font.GothamMedium
 local FONTB  = Enum.Font.GothamBold
 
 -- Transparansi background menu (0 = pekat, 1 = hilang). Ubah angka di sini kalau mau lebih/kurang transparan.
-local ALPHA = {{BG, 0.35}, {TOP, 0.45}, {CARD, 0.5}, {ROW, 0.55}, {ACTIVE, 0.45}}
+local ALPHA = {}
+-- Bahasa ikut setelan Roblox: Indonesia, selain itu Inggris
+local isID = false
+pcall(function() isID = game:GetService("LocalizationService").RobloxLocaleId:lower():sub(1, 2) == "id" end)
+local TEXT = {
+	["Profil"] = {"Profil", "Profile"},
+	["Ghost Detection"] = {"Deteksi Hantu", "Ghost Detection"},
+	["Ghost Information"] = {"Info Hantu", "Ghost Information"},
+	["Evidence"] = {"Bukti", "Evidence"},
+	["Player"] = {"Pemain", "Player"},
+	["Visuals"] = {"Visual", "Visuals"},
+	["Teleport"] = {"Teleport", "Teleport"},
+	["Misc"] = {"Lainnya", "Misc"},
+	["Hantu yang cocok dengan bukti"] = {"Hantu yang cocok dengan bukti", "Ghosts matching the evidence"},
+	["Informasi penyelidikan sekarang"] = {"Informasi penyelidikan sekarang", "Current investigation info"},
+	["Tap baris untuk centang / batal manual"] = {"Tap baris untuk centang / batal manual", "Tap a row to mark / unmark"},
+	["Fitur pemain"] = {"Fitur pemain", "Player features"},
+	["Pengaturan penglihatan"] = {"Pengaturan penglihatan", "Visibility settings"},
+	["Pindah tempat"] = {"Pindah tempat", "Move around"},
+	["Fitur tambahan"] = {"Fitur tambahan", "Extra features"},
+	["Ruang favorit"] = {"Ruang favorit", "Favorite room"},
+	["Suhu ruang favorit"] = {"Suhu ruang favorit", "Fav room temp"},
+	["Ruang sekarang"] = {"Ruang sekarang", "Current room"},
+	["Kelamin"] = {"Kelamin", "Gender"},
+	["Umur"] = {"Umur", "Age"},
+	["Kecepatan"] = {"Kecepatan", "Walkspeed"},
+	["Hunting"] = {"Berburu", "Hunting"},
+	["Kaca pecah"] = {"Kaca pecah", "Glass broken"},
+	["Lemparan"] = {"Lemparan", "Throws made"},
+	["Ghost Writing"] = {"Tulisan Hantu", "Ghost Writing"},
+	["Handprints"] = {"Jejak Tangan", "Handprints"},
+	["Withered Flowers"] = {"Bunga Layu", "Withered Flowers"},
+	["Freezing"] = {"Suhu Beku", "Freezing"},
+	["Yes"] = {"Ya", "Yes"},
+	["No"] = {"Tidak", "No"},
+	["Male"] = {"Pria", "Male"},
+	["Female"] = {"Wanita", "Female"},
+	["Hapus semua centang"] = {"Hapus semua centang", "Clear all marks"},
+	["Infinite Stamina"] = {"Stamina Tak Terbatas", "Infinite Stamina"},
+	["Noclip"] = {"Tembus Tembok", "Noclip"},
+	["Ghost ESP"] = {"ESP Hantu", "Ghost ESP"},
+	["ESP Player"] = {"ESP Pemain", "Player ESP"},
+	["ESP Barang"] = {"ESP Barang", "Item ESP"},
+	["ESP Bukti (jejak, orb)"] = {"ESP Bukti (jejak, orb)", "Evidence ESP (prints, orb)"},
+	["Favourite Room ESP"] = {"ESP Ruang Favorit", "Favorite Room ESP"},
+	["Fullbright"] = {"Terang Penuh", "Fullbright"},
+	["Ruang favorit hantu"] = {"Ruang favorit hantu", "Ghost favorite room"},
+	["Barang (ganti-ganti)"] = {"Barang (ganti-ganti)", "Items (cycle)"},
+	["PERGI"] = {"PERGI", "GO"},
+	["LANJUT"] = {"LANJUT", "NEXT"},
+	["Auto-Escape Hunt"] = {"Kabur Otomatis", "Auto-Escape Hunt"},
+	["Nyalakan Fuse"] = {"Nyalakan Fuse", "Turn On Fuse"},
+	["NYALAKAN"] = {"NYALAKAN", "TURN ON"},
+	["Semua Lampu"] = {"Semua Lampu", "All Lights"},
+	["UBAH"] = {"UBAH", "TOGGLE"},
+	["Aktif"] = {"Aktif", "Enabled"},
+	["Nonaktif"] = {"Nonaktif", "Disabled"},
+	["Tujuan tidak ketemu"] = {"Tujuan tidak ketemu", "Destination not found"},
+	["Tidak ketemu"] = {"Tidak ketemu", "Not found"},
+	["Sudah nyala"] = {"Sudah nyala", "Already on"},
+	["Lampu"] = {"Lampu", "Lights"},
+	["Bukti"] = {"Bukti", "Evidence"},
+	["AWAS"] = {"AWAS", "WARNING"},
+	["Hantu sedang berburu!"] = {"Hantu sedang berburu!", "The ghost is hunting!"},
+	["Data jenis hantu belum terbaca dari game"] = {"Data jenis hantu belum terbaca dari game", "Ghost type data not readable yet"},
+	["Belum ada bukti"] = {"Belum ada bukti", "No evidence yet"},
+	["Tidak ada yang cocok. Cek lagi buktinya."] = {"Tidak ada yang cocok. Cek lagi buktinya.", "No match. Check your evidence."},
+	["Bukti: "] = {"Bukti: ", "Evidence: "},
+	[" kemungkinan:\n"] = {" kemungkinan:\n", " possible:\n"},
+	["FOUND"] = {"KETEMU", "FOUND"},
+	["FOUND (auto)"] = {"KETEMU (auto)", "FOUND (auto)"},
+	["Not found"] = {"Belum", "Not found"},
+	["GHOST"] = {"HANTU", "GHOST"},
+	["HUNT"] = {"BURU", "HUNT"},
+	["IDLE"] = {"DIAM", "IDLE"},
+	["Ruang favorit: "] = {"Ruang favorit: ", "Favorite room: "},
+	["Orb"] = {"Orb", "Orb"},
+	["Jejak"] = {"Jejak", "Print"},
+	["Tutup Menu"] = {"Tutup Menu", "Close Menu"},
+	["Apakah kamu setuju untuk menutup menu script?"] = {"Apakah kamu setuju untuk menutup menu script?", "Do you want to close the script menu?"},
+	["Welcome, "] = {"Selamat datang, ", "Welcome, "},
+	["Executor :"] = {"Executor :", "Executor :"},
+	["Device :"] = {"Perangkat :", "Device :"},
+	["User Active :"] = {"Aktif :", "User Active :"},
+	["Duration "] = {"Selama ", "Duration "},
+	["Condition Server"] = {"Kondisi Server", "Server Condition"},
+	["Current Game :"] = {"Game Sekarang :", "Current Game :"},
+	["Active Users :"] = {"Pemain Aktif :", "Active Users :"},
+	["Update Logs"] = {"Catatan Update", "Update Logs"},
+	["[+] Menu baru dengan tab samping"] = {"[+] Menu baru dengan tab samping", "[+] New menu with side tabs"},
+	["[+] Deteksi 8 bukti otomatis"] = {"[+] Deteksi 8 bukti otomatis", "[+] Auto detection of 8 evidences"},
+	["[+] ESP hantu, player, barang, bukti, ruang"] = {"[+] ESP hantu, player, barang, bukti, ruang", "[+] Ghost, player, item, evidence, room ESP"},
+	["[+] Auto-Escape, Noclip, fuse dan lampu"] = {"[+] Auto-Escape, Noclip, fuse dan lampu", "[+] Auto-Escape, Noclip, fuse and lights"},
+}
+local function L(s)
+	local t = TEXT[s]
+	if t then return t[isID and 1 or 2] end
+	return s
+end
+
 
 local function mk(class, props, parent)
 	local i = Instance.new(class)
@@ -178,7 +277,7 @@ mk("TextLabel", {
 	Text = "v2.0.0", TextColor3 = MUT, Font = FONTB, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left,
 }, Top)
 local pingPill = mk("TextLabel", {
-	Size = UDim2.fromOffset(88, 20), Position = UDim2.fromOffset(196, 8), BackgroundColor3 = Color3.fromRGB(230, 150, 30),
+	Size = UDim2.fromOffset(88, 20), Position = UDim2.new(1, -170, 0, 8), BackgroundColor3 = Color3.fromRGB(230, 150, 30),
 	Text = "Ping: --", TextColor3 = Color3.fromRGB(15, 15, 15), Font = FONTB, TextSize = 11,
 }, Top)
 corner(pingPill, 10)
@@ -336,7 +435,7 @@ end
 
 local function newPage(name)
 	local b = mk("TextButton", {
-		Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = ACTIVE, BackgroundTransparency = 1, Text = name,
+		Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = ACTIVE, BackgroundTransparency = 1, Text = L(name),
 		TextColor3 = MUT, Font = FONTB, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, AutoButtonColor = false,
 	}, SideScroll)
 	corner(b, 7)
@@ -374,6 +473,7 @@ local ToastHolder = mk("Frame", {
 }, gui)
 mk("UIListLayout", {Padding = UDim.new(0, 6)}, ToastHolder)
 local function notify(title, text)
+	title, text = L(title), L(text)
 	local old = {}
 	for _, c in ipairs(ToastHolder:GetChildren()) do
 		if c:IsA("Frame") then old[#old + 1] = c end
@@ -405,7 +505,7 @@ local OFFC = Color3.fromRGB(24, 24, 30)
 local ONC  = Color3.fromRGB(16, 52, 104)
 
 local function label(parent, text, size, color, font, props)
-	local l = mk("TextLabel", {BackgroundTransparency = 1, Text = text, TextSize = size, TextColor3 = color,
+	local l = mk("TextLabel", {BackgroundTransparency = 1, Text = L(text), TextSize = size, TextColor3 = color,
 		Font = font, TextXAlignment = Enum.TextXAlignment.Left}, parent)
 	for k, v in pairs(props or {}) do l[k] = v end
 	return l
@@ -436,7 +536,7 @@ local function button(parent, text, cb)
 	label(f, text[1], 13, TXT, FONTB, {Size = UDim2.new(1, -104, 1, 0), Position = UDim2.fromOffset(12, 0),
 		TextTruncate = Enum.TextTruncate.AtEnd})
 	local b = mk("TextButton", {Size = UDim2.fromOffset(80, 30), Position = UDim2.new(1, -86, 0.5, -15),
-		BackgroundColor3 = OFFC, Text = text[2], TextColor3 = TXT, Font = FONTB, TextSize = 12}, f)
+		BackgroundColor3 = OFFC, Text = L(text[2]), TextColor3 = TXT, Font = FONTB, TextSize = 12}, f)
 	corner(b, 7)
 	b.Activated:Connect(cb)
 	return b
@@ -452,17 +552,28 @@ local function toggle(parent, title, cb)
 	end)
 end
 
--- baris "nama ........ nilai"; kalau cb diisi, baris bisa di-tap
+local function group(parent)
+	local f = box(parent, 0)
+	f.AutomaticSize = Enum.AutomaticSize.Y
+	mk("UIListLayout", {}, f)
+	mk("UIPadding", {PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6)}, f)
+	return f
+end
+
+-- baris "nama ........ nilai"; dipencet = teks biru
 local function valueRow(parent, title, cb)
-	local f = box(parent, cb and 32 or 24)
-	label(f, title, 13, TXT, FONT, {Size = UDim2.new(0.55, -10, 1, 0), Position = UDim2.fromOffset(10, 0)})
+	local f = mk("Frame", {Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1}, parent)
+	local n = label(f, title, 13, TXT, FONT, {Size = UDim2.new(0.55, -10, 1, 0), Position = UDim2.fromOffset(10, 0)})
 	local v = label(f, "-", 13, TXT, FONTB, {Size = UDim2.new(0.45, -10, 1, 0), Position = UDim2.new(0.55, 0, 0, 0),
 		TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd})
-	if cb then
-		local hit = mk("TextButton", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = ""}, f)
-		hit.Activated:Connect(cb)
-	end
-	return v
+	local blue = false
+	local hit = mk("TextButton", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = ""}, f)
+	hit.Activated:Connect(function()
+		if cb then return cb() end
+		blue = not blue
+		n.TextColor3, v.TextColor3 = blue and ACC or TXT, blue and ACC or TXT
+	end)
+	return v, n
 end
 
 local pProfil = newPage("Profil")
@@ -470,7 +581,7 @@ do
 local function buildProfile()
 	local page = pProfil
 	local function esc(t) return (tostring(t):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")) end
-	local function rt(a, b) return '<font color="#8c92a0">' .. a .. '</font> <font color="#ffffff"><b>' .. esc(b) .. '</b></font>' end
+	local function rt(a, b) return '<font color="#8c92a0">' .. L(a) .. '</font> <font color="#ffffff"><b>' .. esc(b) .. '</b></font>' end
 	local function card(h)
 		local f = mk("Frame", {Size = UDim2.new(1, 0, 0, h), BackgroundColor3 = CARD, BorderSizePixel = 0, ClipsDescendants = true}, page)
 		corner(f, 10)
@@ -479,7 +590,7 @@ local function buildProfile()
 	end
 	local function lbl(parent, text, x, y, w, h, size, color, font, align)
 		return mk("TextLabel", {
-			Size = UDim2.new(0, w, 0, h), Position = UDim2.fromOffset(x, y), BackgroundTransparency = 1, Text = text,
+			Size = UDim2.new(0, w, 0, h), Position = UDim2.fromOffset(x, y), BackgroundTransparency = 1, Text = L(text),
 			TextColor3 = color or TXT, Font = font or FONTB, TextSize = size or 12, RichText = true,
 			TextXAlignment = align or Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
 		}, parent)
@@ -507,7 +618,7 @@ local function buildProfile()
 	}, c1)
 	corner(avP, 32)
 	mk("UIStroke", {Color = ACC, Thickness = 2}, avP)
-	lbl(c1, "Welcome, " .. esc(LP.DisplayName), 92, 10, 260, 22, 16, TXT, FONTB)
+	lbl(c1, L("Welcome, ") .. esc(LP.DisplayName), 92, 10, 260, 22, 16, TXT, FONTB)
 	local vActive = lbl(c1, "", 92, 36, 195, 16, 11)
 	lbl(c1, rt("Executor :", exec), 92, 54, 195, 16, 11)
 	lbl(c1, rt("Device :", device), 92, 72, 195, 16, 11)
@@ -585,7 +696,7 @@ local function buildProfile()
 		local avgMs = fpsAcc / fpsN * 1000
 		local cpu, gpu, ping = perf("CPU"), perf("GPU"), getPing()
 		local okM, mem = pcall(function() return Stats:GetTotalMemoryUsageMb() end)
-		vActive.Text = rt("User Active :", "Duration " .. fmtDur(os.time() - startT))
+		vActive.Text = rt("User Active :", L("Duration ") .. fmtDur(os.time() - startT))
 		vCpu.Text = rt("CPU", string.format("%.2f ms", cpu or avgMs))
 		vGpu.Text = rt("GPU", gpu and string.format("%.2f ms", gpu) or "-")
 		vPing.Text = rt("Ping", ping and string.format("%.0f ms", ping) or "-")
@@ -669,24 +780,26 @@ mk("UIPadding", {PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10),
 
 local cInfo = card("Ghost Information", "Informasi penyelidikan sekarang")
 local info = {}
+local infoBox = group(cInfo)
 for _, k in ipairs({"Ruang favorit", "Suhu ruang favorit", "Ruang sekarang", "Kelamin", "Umur",
 	"Kecepatan", "Hunting", "Kaca pecah", "Lemparan"}) do
-	info[k] = valueRow(cInfo, k)
+	info[k] = valueRow(infoBox, k)
 end
 
 local SHOW = {{"EMF Level 5", "EMF 5"}, {"Ghost Writing", "Ghost Writing"}, {"Ghost Orb", "Ghost Orb"},
 	{"Handprints", "Handprints"}, {"Wither", "Withered Flowers"}, {"Laser Projector", "Laser"},
 	{"Freezing Temperatures", "Freezing"}, {"Spirit Box", "Spirit Box"}}
 -- marked: nil = belum, true = diketuk, "auto" = otomatis, false = dibatalkan user
-local marked, evVal = {}, {}
+local marked, evVal, evName = {}, {}, {}
 
 local function refresh()
 	local found = {}
 	for _, e in ipairs(SHOW) do
 		local m, v = marked[e[1]], evVal[e[1]]
-		v.Text = m and (m == "auto" and "FOUND (auto)" or "FOUND") or "Not found"
-		v.TextColor3 = m and Color3.fromRGB(90, 210, 140) or TXT
-		if m then found[#found + 1] = e[2] end
+		v.Text = L(m and (m == "auto" and "FOUND (auto)" or "FOUND") or "Not found")
+		v.TextColor3 = m and ACC or TXT
+		evName[e[1]].TextColor3 = v.TextColor3
+		if m then found[#found + 1] = L(e[2]) end
 	end
 	local fit = {}
 	for _, n in ipairs(names) do
@@ -697,16 +810,17 @@ local function refresh()
 		if ok then fit[#fit + 1] = n end
 	end
 	local body
-	if #names == 0 then body = "Data jenis hantu belum terbaca dari game"
-	elseif #found == 0 then body = "Belum ada bukti"
-	elseif #fit == 0 then body = "Tidak ada yang cocok. Cek lagi buktinya."
-	else body = #fit .. " kemungkinan:\n" .. table.concat(fit, "\n") end
-	detBox.Text = "Bukti: " .. (#found > 0 and table.concat(found, ", ") or "-") .. "\n\n" .. body
+	if #names == 0 then body = L("Data jenis hantu belum terbaca dari game")
+	elseif #found == 0 then body = L("Belum ada bukti")
+	elseif #fit == 0 then body = L("Tidak ada yang cocok. Cek lagi buktinya.")
+	else body = #fit .. L(" kemungkinan:\n") .. table.concat(fit, "\n") end
+	detBox.Text = L("Bukti: ") .. (#found > 0 and table.concat(found, ", ") or "-") .. "\n\n" .. body
 end
 
 local cEvi = card("Evidence", "Tap baris untuk centang / batal manual")
+local evBox = group(cEvi)
 for _, e in ipairs(SHOW) do
-	evVal[e[1]] = valueRow(cEvi, e[2], function()
+	evVal[e[1]], evName[e[1]] = valueRow(evBox, e[2], function()
 		marked[e[1]] = not marked[e[1]]
 		refresh()
 	end)
@@ -1025,22 +1139,22 @@ local function step()
 		info["Ruang favorit"].Text = tostring(fav or "-")
 		info["Suhu ruang favorit"].Text = temp and ("%.1f°C"):format(temp) or "-"
 		info["Ruang sekarang"].Text = tostring(g:GetAttribute("CurrentRoom") or "-")
-		info["Kelamin"].Text = tostring(g:GetAttribute("Gender") or "-")
+		info["Kelamin"].Text = L(tostring(g:GetAttribute("Gender") or "-"))
 		info["Umur"].Text = tostring(g:GetAttribute("Age") or "-")
 		info["Kecepatan"].Text = ("%.2f"):format(hum and hum.WalkSpeed or speed)
-		info["Hunting"].Text = now and "Yes" or "No"
+		info["Hunting"].Text = L(now and "Yes" or "No")
 		countThrows()
 		info["Kaca pecah"].Text = tostring(glass)
 		info["Lemparan"].Text = "~" .. throws
 		checkEvidence(g)
 		if state.esp then
-			mark(g, ("GHOST • %s\n%d studs"):format(now and "HUNT" or "IDLE", dist(g)),
+			mark(g, ("%s • %s\n%d studs"):format(L("GHOST"), L(now and "HUNT" or "IDLE"), dist(g)),
 				now and Color3.fromRGB(255, 70, 70) or Color3.fromRGB(80, 230, 120))
 		end
 		local center = state.fav and roomCenter(fav)
 		if center then
 			favPart.Position, favPart.Parent = center, Workspace.CurrentCamera
-			favText.Text, favGui.Enabled = "Ruang favorit: " .. fav, true
+			favText.Text, favGui.Enabled = L("Ruang favorit: ") .. fav, true
 		end
 	else
 		for _, v in pairs(info) do v.Text = "-" end
@@ -1061,12 +1175,12 @@ local function step()
 	if state.evEsp then
 		for set, name in pairs({[orbs] = "Orb", [prints] = "Jejak"}) do
 			for o in pairs(set) do
-				if o:IsDescendantOf(Workspace) then mark(o, name, Color3.fromRGB(190, 120, 255)) end
+				if o:IsDescendantOf(Workspace) then mark(o, L(name), Color3.fromRGB(190, 120, 255)) end
 			end
 		end
 		local hp = Workspace:FindFirstChild("Handprints")
 		for _, o in ipairs(hp and hp:GetChildren() or {}) do
-			if o:IsA("BasePart") or o:IsA("Model") then mark(o, "Jejak", Color3.fromRGB(190, 120, 255)) end
+			if o:IsA("BasePart") or o:IsA("Model") then mark(o, L("Jejak"), Color3.fromRGB(190, 120, 255)) end
 		end
 	end
 	for o, m in pairs(marks) do
@@ -1112,21 +1226,21 @@ corner(dlg, 12)
 mk("UIStroke", {Color = ACC, Thickness = 1.5}, dlg)
 mk("TextLabel", {
 	Size = UDim2.new(1, -24, 0, 24), Position = UDim2.fromOffset(12, 10), BackgroundTransparency = 1,
-	Text = "Tutup Menu", TextColor3 = ACC, Font = FONTB, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left,
+	Text = L("Tutup Menu"), TextColor3 = ACC, Font = FONTB, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left,
 }, dlg)
 mk("TextLabel", {
 	Size = UDim2.new(1, -24, 0, 42), Position = UDim2.fromOffset(12, 38), BackgroundTransparency = 1,
-	Text = "Apakah kamu setuju untuk menutup menu script?", TextColor3 = TXT, Font = FONT, TextSize = 13,
+	Text = L("Apakah kamu setuju untuk menutup menu script?"), TextColor3 = TXT, Font = FONT, TextSize = 13,
 	TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
 }, dlg)
 local yesB = mk("TextButton", {
 	Size = UDim2.new(0.5, -18, 0, 34), Position = UDim2.new(0, 12, 1, -46), BackgroundColor3 = Color3.fromRGB(205, 52, 62),
-	Text = "Yes", TextColor3 = Color3.new(1, 1, 1), Font = FONTB, TextSize = 14,
+	Text = L("Yes"), TextColor3 = Color3.new(1, 1, 1), Font = FONTB, TextSize = 14,
 }, dlg)
 corner(yesB, 8)
 local noB = mk("TextButton", {
 	Size = UDim2.new(0.5, -18, 0, 34), Position = UDim2.new(0.5, 6, 1, -46), BackgroundColor3 = Color3.fromRGB(48, 48, 56),
-	Text = "No", TextColor3 = TXT, Font = FONTB, TextSize = 14,
+	Text = L("No"), TextColor3 = TXT, Font = FONTB, TextSize = 14,
 }, dlg)
 corner(noB, 8)
 btnClose.Activated:Connect(function() Confirm.Visible = true end)
